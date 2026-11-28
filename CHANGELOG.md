@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.3
+
+- Full screen on a phone keeps its exit button on screen. The covering player (used where the phone only lets a bare video go full screen) took the height of the window instead of the box the page sits in, so when the page was shorter than the window, as in an edge-to-edge portrait layout, its bottom bar with the exit button fell off screen. It now fits the box and never exceeds the window.
+
 ## 0.17.2
 
 - A book that arrives empty is no longer counted as finished and no longer stays on the shelf. A source that fails quietly (a zero-byte file, a text file of only whitespace, an epub whose chapters hold nothing but titles) now leaves the entry marked failed with the reason, nothing on disk, and the retry button to fetch it again. A copy already saved that turns out to be empty is cleared the same way when the plugin starts.
