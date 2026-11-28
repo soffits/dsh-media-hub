@@ -390,7 +390,7 @@ a.vsync-icon{text-decoration:none}
 .vsync-danmaku[data-size=large]{font-size:26px}
 :where(.vsync-page[data-within~="640"]){.vsync-danmaku{font-size:15px}.vsync-danmaku[data-size=small]{font-size:12px}.vsync-danmaku[data-size=large]{font-size:19px}}
 .vsync-player:fullscreen,.vsync-player[data-covering=true]{width:100%;height:100%}
-.vsync-player[data-covering=true]{position:fixed;inset:0;z-index:1000;height:100dvh}
+.vsync-player[data-covering=true]{position:fixed;inset:0;z-index:1000;height:min(100%,100dvh)}
 .vsync-player:fullscreen .vsync-stageWrap,.vsync-player[data-covering=true] .vsync-stageWrap{flex:1;aspect-ratio:auto}
 .vsync-player:fullscreen .vsync-playerBar,.vsync-player[data-covering=true] .vsync-playerBar{background:#000;color:#fff;border-bottom:0;padding-bottom:max(6px,env(safe-area-inset-bottom))}
 /* Comments */
