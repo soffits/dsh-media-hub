@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
      * browser keeps the first module it loaded from an address for the life of the page. Being part of this bundle,
      * it makes an update of any page file an update of the browser half, which DSH swaps into open pages.
      */
-    const BUILD = "ca0283b67653"
+    const BUILD = "1d4bd4e2bffa"
     const web = name => new URL(`media-hub/web/${BUILD}/${name}`, document.baseURI).href
 
     /**

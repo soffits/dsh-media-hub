@@ -259,6 +259,13 @@ a.vsync-icon{text-decoration:none}
   /* A row whose actions are icons only keeps them beside its text; a row of buttons goes under it. */
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)){flex:none;margin-left:auto;gap:0}
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)) .vsync-icon{width:36px}
+  /* A room or a started show: preview, title and icons share the first line; the facts and the progress bar take the card's whole width under them. */
+  .vsync-roomCard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center}
+  .vsync-roomCard>.vsync-rowText{display:contents}
+  .vsync-roomCard>:first-child,.vsync-roomCard .vsync-rowTitle,.vsync-roomCard>.vsync-actions{grid-row:1}
+  .vsync-roomCard .vsync-rowTitle{grid-column:2}
+  .vsync-roomCard>.vsync-actions{grid-column:3}
+  .vsync-roomCard .vsync-rowMeta,.vsync-roomCard .vsync-roomBar,.vsync-roomCard>.vsync-confirm{grid-column:1 / -1}
   /* A long title keeps the row's width; its type drops under it. */
   .vsync-row .vsync-cardHead{flex-wrap:wrap;column-gap:8px}
   .vsync-posterCover{width:56px;height:75px}
