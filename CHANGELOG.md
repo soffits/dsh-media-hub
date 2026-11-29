@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A show's watch action is one small play icon on the right of its card, like a book's download, instead of a full-width text button on a phone. Its name (read aloud and shown as a tooltip) is the old text with where it picks up ("Continue · episode 2 · 12:34"). The same goes for the watch, continue, open and join buttons of search results, the Watching tab's rows and open rooms; everything they did before is unchanged.
+
 ## 0.18.0
 
 - Runs on DSH 0.3 as well as 0.2.2 (`engines.dsh` now says so). DSH 0.3 checks the sign-in itself and hands each route the signed-in Peer; `connection.admit` no longer works there, so every `/media-hub/` request answered 400 and room sockets were refused. The routes and the room socket now take the Peer DSH passes and stay owner-only, with the same answers as before.
