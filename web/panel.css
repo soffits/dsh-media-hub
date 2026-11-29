@@ -245,6 +245,12 @@ a.vsync-icon{text-decoration:none}
   .vsync-row>.vsync-actions .vsync-ask{flex:0 0 40px;padding:0}
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)){flex:none;margin-left:auto;gap:0}
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)) .vsync-icon{width:36px}
+  .vsync-roomCard{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center}
+  .vsync-roomCard>.vsync-rowText{display:contents}
+  .vsync-roomCard>:first-child,.vsync-roomCard .vsync-rowTitle,.vsync-roomCard>.vsync-actions{grid-row:1}
+  .vsync-roomCard .vsync-rowTitle{grid-column:2}
+  .vsync-roomCard>.vsync-actions{grid-column:3}
+  .vsync-roomCard .vsync-rowMeta,.vsync-roomCard .vsync-roomBar,.vsync-roomCard>.vsync-confirm{grid-column:1 / -1}
   .vsync-row .vsync-cardHead{flex-wrap:wrap;column-gap:8px}
   .vsync-posterCover{width:56px;height:75px}
   .vsync-poster{width:96px;height:54px}
