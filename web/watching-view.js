@@ -7,10 +7,11 @@
  */
 import { ContinueCard } from './continue-card.js'
 import { continueSubject, continueWatching } from './continue.js'
-import { Poster, showMeta } from './library-view.js'
+import { watchLabel } from './format.js'
+import { Poster, episodeCount, showMeta } from './library-view.js'
 import { PicksSection, RatingsSection } from './presence-view.js'
 import { RoomsSection } from './rooms-view.js'
-import { Btn, K, React, api, asPersonPaying, displayName, fill, h, plural, post } from './ui.js'
+import { Btn, Icon, IconButton, K, React, api, asPersonPaying, clock, displayName, fill, h, plural, post } from './ui.js'
 
 /** Shows with news from a followed work: a new season added, or more episodes. */
 export const withNews = library => (library?.shows ?? []).filter(show => show.newSeason || show.newEpisodes)
@@ -26,7 +27,7 @@ function ShowRow({ show, title, meta, children }) {
 }
 
 /** Opens a room for this person alone on a library show (watching alone is the default; the room offers sharing). */
-function StartButton({ t, show, label, variant, onOpen, onStarted }) {
+function StartButton({ t, show, label, onOpen, onStarted }) {
   const [busy, setBusy] = React.useState(false)
   const start = async () => {
     setBusy(true)
@@ -36,7 +37,7 @@ function StartButton({ t, show, label, variant, onOpen, onStarted }) {
     onStarted?.()
     onOpen(answer.room.id)
   }
-  return h(Btn, { variant, disabled: busy, onClick: start }, label)
+  return h(IconButton, { label, icon: Icon.Play, primary: true, disabled: busy, onClick: start })
 }
 
 function NewsRow({ t, show, onOpen, onChanged }) {
@@ -50,7 +51,7 @@ function NewsRow({ t, show, onOpen, onChanged }) {
     ],
   },
   h(Btn, { variant: 'ghost', onClick: dismiss }, t('follow.dismiss')),
-  h(StartButton, { t, show, label: t('library.watch'), variant: 'primary', onOpen, onStarted: dismiss }))
+  h(StartButton, { t, show, label: t('library.watch'), onOpen, onStarted: dismiss }))
 }
 
 /** The page's settings that shape this tab, and the configured sources (for their names), loaded once. */
@@ -90,7 +91,7 @@ export function WatchingTab({ t, rooms, library, onOpen, onChanged, onGo, onOpen
         show,
         title: show.kind === 'file' ? show.name.replace(/\.[^.]+$/, '') : show.work?.title ?? show.name,
         meta: Object.values(showMeta(t, show)).flat(),
-      }, h(StartButton, { t, show, label: t('library.continue'), onOpen }))))),
+      }, h(StartButton, { t, show, label: show.resume ? watchLabel(t, { count: episodeCount(show), resume: show.resume, at: clock(show.resume.position) }) : t('library.continue'), onOpen }))))),
     quiet && h(K.Surface, { className: 'vsync-emptyState' },
       h('p', { className: 'vsync-emptyTitle' }, t('watching.emptyTitle')),
       h('p', { className: 'vsync-emptyHint' }, t('watching.emptyHint')),

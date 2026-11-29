@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A show's watch action is one small play icon on the right of its card, like a book's download, instead of a full-width text button on a phone. Its name (read aloud and shown as a tooltip) is the old text with where it picks up ("Continue · episode 2 · 12:34"). The same goes for the watch, continue, open and join buttons of search results, the Watching tab's rows and open rooms; everything they did before is unchanged.
+
 ## 0.17.3
 
 - Full screen on a phone keeps its exit button on screen. The covering player (used where the phone only lets a bare video go full screen) took the height of the window instead of the box the page sits in, so when the page was shorter than the window, as in an edge-to-edge portrait layout, its bottom bar with the exit button fell off screen. It now fits the box and never exceeds the window.

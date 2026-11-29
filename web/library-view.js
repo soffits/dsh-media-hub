@@ -6,8 +6,8 @@
 import { ShelfEntry, useShelf } from './books-view.js'
 import { Picture, WorkDetails } from './details.js'
 import { LibraryCard, LibraryCover } from './library-card.js'
-import { hasEpisodes, stoppedText } from './format.js'
-import { Confirm, DAY_MS, EPISODE_BYTES, Icon, Menu, React, api, asPersonPaying, bytes, clock, day, displayName, fill, h, plural, post, query, watchMark } from './ui.js'
+import { hasEpisodes, stoppedText, watchLabel } from './format.js'
+import { Confirm, DAY_MS, EPISODE_BYTES, Icon, IconButton, Menu, React, api, asPersonPaying, bytes, clock, day, displayName, fill, h, plural, post, query, watchMark } from './ui.js'
 
 const titleOf = name => name.replace(/\.[^.]+$/, '')
 
@@ -178,7 +178,7 @@ function ShowRow({ t, show, days, onOpen, onChanged, onOpenWork }) {
       h('button', { type: 'submit', form: `vsync-rename-${show.path}`, className: 'vsync-btn vsync-primary' }, t('action.save')))
   } else {
     actions = h('span', { className: 'vsync-actions' },
-      (show.episodes > 0 || show.sourced) && h('button', { type: 'button', className: 'vsync-btn', onClick: () => start(null) }, show.resume ? t('library.continue') : t('library.watch')),
+      (show.episodes > 0 || show.sourced) && h(IconButton, { label: watchLabel(t, { count: episodeCount(show), resume: show.resume, at: show.resume && clock(show.resume.position) }), icon: Icon.Play, primary: true, onClick: () => start(null) }),
       h(Menu, {
         label: t('library.more'),
         items: [

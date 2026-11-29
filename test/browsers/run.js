@@ -864,6 +864,17 @@ async function hubFlows({ a, b, origin, home, show }) {
 
   // The deletion countdown: start it by hand, see it on the row, keep the show instead.
   const dramaRow = a.page.locator('.vsync-show', { hasText: '测试短剧' })
+  // A show's watch action is one play icon like a book's: no text, its name (and tooltip) saying what it does, and on a phone it stays at the card's right, level with the title.
+  const play = dramaRow.locator('.vsync-actions > .vsync-icon.vsync-iconMain')
+  assert.equal(await play.count(), 1)
+  assert.equal((await play.textContent()).trim(), '')
+  assert.match(await play.getAttribute('aria-label'), /^(Watch|Continue)/)
+  assert.equal(await play.getAttribute('title'), await play.getAttribute('aria-label'))
+  await a.page.setViewportSize({ width: 390, height: 844 })
+  await sleep(300)
+  const [playBox, titleBox, rowBox] = await Promise.all([play.boundingBox(), dramaRow.locator('.vsync-rowTitle').boundingBox(), dramaRow.locator('.vsync-row').boundingBox()])
+  assert.ok(playBox.x > titleBox.x + 60 && playBox.y < titleBox.y + 24 && playBox.x + playBox.width <= rowBox.x + rowBox.width, `the play icon sits at the card's right, level with the title: ${JSON.stringify({ playBox, titleBox, rowBox })}`)
+  await a.page.setViewportSize({ width: 1440, height: 900 })
   await dramaRow.getByRole('button', { name: 'More' }).click()
   await a.page.getByRole('menuitem', { name: 'Delete in 7 days' }).click()
   await dramaRow.locator('.vsync-rowMeta .vsync-metaButton').waitFor({ timeout: 10_000 })

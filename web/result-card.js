@@ -7,9 +7,9 @@
 import { ChatButton } from './books-view.js'
 import { Cover, WorkDetails, glance, infoOf } from './details.js'
 import { FollowButton } from './follow.js'
-import { hasEpisodes, resumeLabel } from './format.js'
+import { hasEpisodes, watchLabel } from './format.js'
 import { useKnownWork } from './known.js'
-import { Confirm, EPISODE_BYTES, Icon, React, Spinner, asPersonPaying, bytes, chatAbout, clock, displayName, fill, h, qualityLabel } from './ui.js'
+import { Confirm, EPISODE_BYTES, Icon, IconButton, React, Spinner, asPersonPaying, bytes, chatAbout, clock, displayName, fill, h, qualityLabel } from './ui.js'
 
 /** Episodes fetched ahead of the one being watched; the Host's `cacheAhead` default, for the size hint. */
 const WINDOW_EPISODES = 6
@@ -81,8 +81,8 @@ export function Result({ t, source, result, onOpen, onSaved, onFocus, defaultOpe
       h(FollowButton, { t, source: source.id, work: result }),
       !show.pinned && show.sourced && hasEpisodes(show.total) && show.episodes < show.total && h('button', { type: 'button', className: 'vsync-btn', title: t('search.saveAllHint'), onClick: () => setState({ step: 'confirm' }) }, t('search.saveAll')),
       room !== null
-        ? h('button', { type: 'button', className: 'vsync-btn vsync-primary', onClick: () => onOpen(room.id) }, t('search.joinRoom'))
-        : h('button', { type: 'button', className: 'vsync-btn vsync-primary', onClick: () => fetchIt({ watch: true }) }, resume ? resumeLabel(t, { count: show.total ?? show.episodes, n: resume.index + 1, position: resume.position, at: clock(resume.position) }) : t('search.open')))
+        ? h(IconButton, { label: t('search.joinRoom'), icon: Icon.Play, primary: true, onClick: () => onOpen(room.id) })
+        : h(IconButton, { label: resume ? watchLabel(t, { count: show.total ?? show.episodes, resume, at: clock(resume.position) }) : t('search.open'), icon: Icon.Play, primary: true, onClick: () => fetchIt({ watch: true }) }))
   } else {
     actions = h(React.Fragment, null,
       result.account && h('span', { className: 'vsync-account', title: t('link.accountHint') }, fill(t('link.account'), { name: result.account.name })),
@@ -90,7 +90,7 @@ export function Result({ t, source, result, onOpen, onSaved, onFocus, defaultOpe
       h(FollowButton, { t, source: source.id, work: result }),
       hasEpisodes(result.episodes) && h('button', { type: 'button', className: 'vsync-btn', disabled: episodes === null, title: t('search.saveAllHint'), onClick: () => setState({ step: 'confirm' }) }, t('search.saveAll')),
       h('button', { type: 'button', className: 'vsync-btn', title: fill(t('search.saveHint'), { n: WINDOW_EPISODES }), onClick: () => fetchIt({ watch: false }) }, t('search.save')),
-      h('button', { type: 'button', className: 'vsync-btn vsync-primary', onClick: () => fetchIt({ watch: true }) }, t('search.watch')))
+      h(IconButton, { label: t('search.watch'), icon: Icon.Play, primary: true, onClick: () => fetchIt({ watch: true }) }))
   }
 
   return h('li', { className: 'vsync-card' },
