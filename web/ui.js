@@ -243,6 +243,7 @@ export const Icon = {
   Book: ({ size = 16 }) => svg(size, h('path', { d: 'M3 3.5A1.5 1.5 0 0 1 4.5 2H13v10H4.5A1.5 1.5 0 0 0 3 13.5Zm0 10A1.5 1.5 0 0 0 4.5 15H13v-3', ...stroke })),
   Share: ({ size = 16 }) => svg(size, h('path', { d: 'M5.5 6.5h-1v7h7v-7h-1M8 9.5v-7M5.75 4.75 8 2.5l2.25 2.25', ...stroke })),
   Compass: ({ size = 16 }) => svg(size, h('circle', { cx: 8, cy: 8, r: 6, ...stroke }), h('path', { d: 'M10.5 5.5 9.1 9.1 5.5 10.5 6.9 6.9z', ...stroke })),
+  Play: ({ size = 16 }) => svg(size, h('path', { d: 'M5.5 3.25v9.5L12.5 8Z', ...stroke })),
   Plus: ({ size = 16 }) => svg(size, h('path', { d: 'M8 3v10M3 8h10', ...stroke })),
   Retry: ({ size = 16 }) => svg(size, h('path', { d: 'M12.5 8a4.5 4.5 0 1 1-1.3-3.2M12.5 2.5v2.75H9.75', ...stroke })),
   Check: ({ size = 16 }) => svg(size, h('path', { d: 'M3.5 8.5 6.5 11.5 12.5 4.5', ...stroke })),
@@ -260,8 +261,8 @@ export const Spinner = () => h('span', { className: 'vsync-spinner', 'aria-hidde
  * An action shown as its icon alone, in the one icon style of the page (the same as the "more" button beside it);
  * its name is the tooltip and what screen readers read. `primary` only tints it as the row's main action.
  */
-export const IconButton = ({ label, icon, primary = false, onClick, href, download }) => h(href ? 'a' : 'button', {
-  ...(href ? { href, download } : { type: 'button', onClick }),
+export const IconButton = ({ label, icon, primary = false, onClick, href, download, disabled = false }) => h(href ? 'a' : 'button', {
+  ...(href ? { href, download } : { type: 'button', onClick, disabled }),
   className: `vsync-icon${primary ? ' vsync-iconMain' : ''}`, title: label, 'aria-label': label,
 }, h(icon))
 

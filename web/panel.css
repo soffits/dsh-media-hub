@@ -319,6 +319,9 @@ a.vsync-icon{text-decoration:none}
   .vsync-card .vsync-cardHead{padding-right:40px}
   .vsync-card .vsync-cardFoot .vsync-actions .vsync-ask{position:absolute;top:6px;right:6px;width:40px;padding:0;border:0;box-shadow:none;background:none}
   .vsync-card .vsync-cardFoot .vsync-actions .vsync-pick{flex:0 1 auto;min-width:64px;max-width:none}
+  /* A show's watch action is an icon beside Ask in the corner, so the text buttons under it (follow, save) keep the row to themselves. */
+  .vsync-card:not(.vsync-book) .vsync-cardHead{padding-right:80px}
+  .vsync-card:not(.vsync-book) .vsync-cardFoot .vsync-actions>.vsync-iconMain{position:absolute;top:6px;right:46px;width:40px}
   /* A book has one action (download in a format): it sits beside the cover, under the title and the info line, so the
      small cover leaves no gap. A show's several actions take the full width under the cover. */
   .vsync-book .vsync-cardBody>.vsync-cardFoot{grid-column:2;margin-top:6px}

@@ -4,7 +4,7 @@
  */
 import { AvatarStack } from './avatars.js'
 import { Picture } from './details.js'
-import { Btn, Confirm, Icon, K, P, api, copyText, fill, h, React, roomLink, time } from './ui.js'
+import { Btn, Confirm, Icon, IconButton, K, P, api, copyText, fill, h, React, roomLink, time } from './ui.js'
 
 function meta(t, room) {
   const parts = []
@@ -52,7 +52,7 @@ function RoomRow({ t, room, onOpen, onChanged }) {
       : h('span', { className: 'vsync-actions' },
         h(Btn, { variant: 'ghost', 'aria-label': copied ? t('room.copied') : t('room.copy'), title: copied ? t('room.copied') : t('room.copy'), onClick: copy, icon: h(P.IconLinkOutlineRegular, { size: 16 }) }),
         h(Btn, { variant: 'ghost', 'aria-label': t('room.close'), title: t('room.close'), onClick: () => setClosing(true), icon: h(P.IconCloseOutlineRegular, { size: 16 }) }),
-        h(Btn, { onClick: () => onOpen(room.id) }, t('rooms.join'))))
+        h(IconButton, { label: t('rooms.join'), icon: Icon.Play, primary: true, onClick: () => onOpen(room.id) })))
 }
 
 /** The shared rooms; nothing while there are none (the Continue card says what can be started). */

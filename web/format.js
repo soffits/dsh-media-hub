@@ -50,6 +50,16 @@ export function resumeLabel(t, { count, n, position = null, at = '', names = '' 
   return position > 5 ? fill(t('continue.continueAt'), { time: at }) : t('continue.play')
 }
 
+/**
+ * Name of a show's watch action, for an icon that carries no text: "Watch" for one not started, else where it picks up
+ * ("Continue · episode 2 · 12:34", "Continue at 12:34"). `at` is the stop position as a clock.
+ */
+export function watchLabel(t, { count, resume = null, at = '' }) {
+  if (!resume) return t('library.watch')
+  const label = resumeLabel(t, { count, n: resume.index + 1, position: resume.position, at })
+  return hasEpisodes(count, resume.index + 1) && resume.position > 5 ? `${label} · ${at}` : label
+}
+
 /** Where someone stopped, for a list line: "continue from ep 7 at 12:34", or "continue at 12:34" for a single one; null when there is nothing to say. */
 export function stoppedText(t, { count, n, position = null, at = '' }) {
   if (hasEpisodes(count, n)) return fill(t(position > 5 ? 'library.continueFromAt' : 'library.continueFrom'), { n, time: at })
