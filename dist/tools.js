@@ -6774,7 +6774,7 @@ var PARAMETERS = Object.freeze({
   required: ["action"],
   additionalProperties: false
 });
-var DESCRIPTION = "Video Sync: watch a video together. Each viewer streams their own copy in the web UI's Video Sync page, and play, pause, seek and episode changes stay in sync. start opens a room (a local file or episode folder, a library show, a web video or playlist, or a work from a configured source) and returns a link anyone signed in to this DSH can open; send it to them. history reads the watch log: shows watched, episodes finished, where each viewer stopped, with whom and when. annotate keeps a spoiler-free recap or suggested next steps with a library show. shelf lists the books on a person's shelf in the Books tab, or puts a book there for them.";
+var DESCRIPTION = "Video Sync: watch a video together. Each viewer streams their own copy in the web UI's Video Sync page, and play, pause, seek and episode changes stay in sync. start opens a room (a local file or episode folder, a library show, a web video or playlist, or a work from a configured source) and returns a link anyone signed in here can open; send it to them. history reads the watch log: shows watched, episodes finished, where each viewer stopped, with whom and when. annotate keeps a spoiler-free recap or suggested next steps with a library show. shelf lists the books on a person's shelf in the Books tab, or puts a book there for them.";
 var failure = (code, message) => ({ ok: false, error: { code, message } });
 var clock = (seconds) => {
   const s = Math.max(0, Math.round(seconds ?? 0));
