@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.5
+
+- The `videosync` tool description says "signed in here" instead of "signed in to this DSH", the last place it named the harness.
+
 ## 0.17.4
 
 - The tool description the model reads says "the web UI" instead of naming the harness, so it reads the same on any harness.
