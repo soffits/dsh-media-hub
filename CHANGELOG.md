@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.4
+
+- The tool description the model reads says "the web UI" instead of naming the harness, so it reads the same on any harness.
+
 ## 0.17.3
 
 - Full screen on a phone keeps its exit button on screen. The covering player (used where the phone only lets a bare video go full screen) took the height of the window instead of the box the page sits in, so when the page was shorter than the window, as in an edge-to-edge portrait layout, its bottom bar with the exit button fell off screen. It now fits the box and never exceeds the window.
