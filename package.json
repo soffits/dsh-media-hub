@@ -73,7 +73,7 @@
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.5",
     "@deepseek-ai/schemastery": "^3.19.0",
-    "@soffits/dsh-plugin-sdk": "^0.1.0",
+    "@soffits/dsh-plugin-sdk": "^0.2.0",
     "danmaku": "^2.0.10",
     "esbuild": "^0.28.2",
     "hls.js": "^1.7.4",
