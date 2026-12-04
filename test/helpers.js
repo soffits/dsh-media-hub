@@ -6,14 +6,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-/**
- * Temporary folders, removed when the test file's process ends: after every test's own `t.after` (a hub's dispose
- * still saves its state files), which node:test runs in the order they were added, after the folder was made.
- */
 const tempDirs = []
 process.once('exit', () => { for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true }) })
 
-/** A temporary folder removed after the test file. */
 export function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), 'media-hub-test-'))
   tempDirs.push(dir)
@@ -30,11 +25,6 @@ export const hasFfmpeg = (() => {
   }
 })()
 
-/**
- * A short test video.
- * @param {string} path
- * @param {{ seconds?: number, faststart?: boolean, codec?: string, extra?: string[] }} [options]
- */
 export function makeVideo(path, { seconds = 2, faststart = true, codec = 'libx264', extra = [] } = {}) {
   execFileSync('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y',
@@ -47,7 +37,6 @@ export function makeVideo(path, { seconds = 2, faststart = true, codec = 'libx26
   ])
 }
 
-/** A fake DSH connection that admits requests carrying `cookie: ok`. */
 export const fakeConnection = {
   admit(request) {
     if (request.headers.cookie === 'ok') return { peer: { principal: { kind: 'owner' } } }
@@ -58,7 +47,6 @@ export const fakeConnection = {
 
 export const quietLogger = { info() {}, warn() {} }
 
-/** A loopback server whose sockets join `service` rooms. */
 export async function socketServer(t, service) {
   const wss = new WebSocketServer({ noServer: true })
   const server = createServer()
@@ -74,7 +62,6 @@ export async function socketServer(t, service) {
   return room => `ws://127.0.0.1:${server.address().port}/media-hub/ws?room=${room}`
 }
 
-/** A viewer socket that keeps every message and can wait for one. */
 export async function viewer(url, clientId, name) {
   const ws = new WebSocket(url)
   const messages = []
@@ -106,10 +93,6 @@ export async function viewer(url, clientId, name) {
   }
 }
 
-/**
- * The points plugin's `points` service as the hub sees it (@soffits/dsh-points): `players` maps a person to their
- * balance; `buy` stands for the person's yes in the plugin's dialog. Every call is in `calls`.
- */
 export function fakePoints(players) {
   const shop = {}
   const tickets = []

@@ -1,23 +1,10 @@
-/**
- * What Discover shows before a search, for the source and category picked: one
- * list per board the source itself puts forward (its rank lists, new arrivals).
- * Under All sources each source's lists follow, headed by the source. Both come from dated copies the plugin keeps
- * (src/copies.js), so the page never waits on a site: while a copy is first
- * being made the area shows a loading state, and the plugin's change signal
- * brings the answer. A source with no lists shows nothing.
- *
- * The works are the same cards as search results; `PickedWork` is one under the
- * reason it was picked (the Watching tab's picks).
- */
 import { BookCard } from './books-view.js'
 import { pick } from './i18n.js'
 import { Result } from './result-card.js'
 import { Changes, K, Spinner, api, fillNodes, h, query, React } from './ui.js'
 
-/** Works of a list shown before "Show all". */
 export const LIST_PREVIEW = 6
 
-/** What the plugin has for one source and category: its trending lists. */
 function useFeed(sourceId, kind) {
   const { discover } = React.useContext(Changes)
   const [feed, setFeed] = React.useState(null)
@@ -51,14 +38,12 @@ function FeedSection({ id, title, hint, children }) {
     children)
 }
 
-/** A work as the card of its kind: a book is downloaded in a format, anything else watched or listened to. */
 export function WorkCard({ t, source, work, isBook, onOpen, onSaved, onFocus }) {
   return isBook
     ? h(BookCard, { t, source, result: work })
     : h(Result, { t, source, result: work, onOpen, onSaved, onFocus })
 }
 
-/** One picked work under the reason it was picked. */
 export function PickedWork({ t, source, work, why, onOpen, onSaved, onFocus }) {
   if (source === undefined) return null
   const book = source.kinds.find(kind => kind.id === work.kind)?.media === 'book'

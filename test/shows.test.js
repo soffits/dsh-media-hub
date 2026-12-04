@@ -90,7 +90,6 @@ test('watched to the end: the last episode, or all of them; deleted 7 days later
   assert.equal(watched.watchedAt, state.clock)
   assert.equal(watched.deletesAt, state.clock + 7 * DAY)
 
-  // Keeping cancels the countdown; watching again doesn't bring it back, only an explicit start or a new finish.
   await library.keep(show, { by: 'Carol' })
   assert.equal((await entry()).deletesAt, null)
   state.clock += 2 * DAY

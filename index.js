@@ -1,13 +1,3 @@
-/**
- * DeepSeek Harness Host plugin: the media hub (rooms for watching together, the library, sources, shelves).
- *
- * Mounts /media-hub on DSH's web server (media, subtitles, the page's
- * browser modules, a JSON API for rooms, the library and sources), the
- * room WebSocket, and under DSH's /api what acts for the person asking
- * (looking up and fetching works, opening rooms, shelves), all behind DSH's
- * own login. Provides the `mediaHub`
- * service, which the assistant's tool (tools.js) looks up at call time.
- */
 import { join, resolve } from 'node:path'
 import { createEventStreams } from '@soffits/dsh-plugin-sdk/host'
 import { WebSocketServer } from 'ws'
@@ -30,15 +20,10 @@ export { Config }
 const ROOM_ID = /^[A-Za-z0-9_-]{6,32}$/
 const DAY_MS = 86_400_000
 
-/**
- * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {import('@deepseek-ai/schemastery').default.infer<typeof Config>} config
- */
 export function apply(ctx, config) {
   const logger = ctx.logger('media-hub')
   let current
 
-  // The tool plugin looks this up at call time; `service()` is undefined while the rooms load or stop.
   ctx.provide?.('mediaHub', Object.freeze({ service: () => current }))
 
   ctx.effect(() => {

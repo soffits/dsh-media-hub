@@ -22,7 +22,6 @@ test('every kit piece the page takes is in the kit version it needs, and every i
   const react = { createElement: () => null, useState: v => [v, () => {}], useEffect: () => {}, useRef: v => ({ current: v }), useLayoutEffect: () => {}, useCallback: f => f, useSyncExternalStore: (s, get) => get() }
   const kitModule = registration.factory(id => (id === 'react' ? react : new Proxy({}, { get: (_, name) => name })))
   let kit
-  // The SDK's browser module starts its parts as child plugins; uiKit is the one this page takes.
   const ctx = { effect: () => {}, slots: { inject: () => {}, register: () => () => {} }, locale: { register: () => () => {}, bind: () => key => key, subscribe: () => () => {}, getSnapshot: () => ({ active: 'en' }) }, provide: (name, value) => { if (name === 'uiKit') kit = value }, inject: () => {} }
   ctx.plugin = part => part.apply(ctx)
   kitModule.apply(ctx)

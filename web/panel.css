@@ -1,6 +1,3 @@
-/* Video Sync page styles. Only the host theme tokens (--dsw-*), except the player's stage.
-   Width rules follow the panel, not the window: `.vsync-page[data-within~="640"]` means the panel is at most
-   640px wide (client.js keeps the attribute), written inside :where() so a rule weighs what it did as a media query. */
 .vsync-page{width:100%;min-width:0;height:100%;min-height:0;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-base);font-size:14px;line-height:1.6;display:flex;flex-direction:column;overflow:hidden}
 .vsync-crash{padding:24px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .vsync-scroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;--dsh-scrollbar-width:9px;--dsh-scrollbar-thumb-border:2px}
@@ -93,7 +90,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-episodeTitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vsync-episodeState{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:400}
 :where(.vsync-page[data-within~="900"]){.vsync-body{flex-direction:column}.vsync-player{flex:none}.vsync-stageWrap{flex:none;aspect-ratio:16/9}.vsync-episodes{width:auto;flex:1;border-left:0;border-top:.5px solid var(--dsw-alias-border-l4)}.vsync-members .vsync-memberName{display:none}}
-/* Search */
 .vsync-search{position:relative;display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .vsync-searchIcon{position:absolute;left:12px;top:10px;width:16px;height:16px;color:var(--dsw-alias-label-tertiary);pointer-events:none}
 .vsync-searchField{padding-left:36px}
@@ -104,7 +100,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-chip[aria-selected=true],.vsync-tab[aria-selected=true]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l2)}
 .vsync-tab[aria-selected=true]{font-weight:500}
 .vsync-results{margin-bottom:8px;gap:6px}
-/* Result cards */
 .vsync-card{box-sizing:border-box;display:flex;align-items:flex-start;gap:14px;width:100%;padding:10px;border-radius:12px;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3)}
 .vsync-cover{flex:none;box-sizing:border-box;width:84px;height:112px;border-radius:8px;object-fit:cover;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-interactive-bg-hover))}
 .vsync-coverEmpty{display:inline-flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-caption)}
@@ -134,18 +129,15 @@ a.vsync-icon{text-decoration:none}
 .vsync-actions{flex:none;display:inline-flex;align-items:center;gap:6px}
 .vsync-pending{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:28px}
 .vsync-account{flex:none;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:28px;white-space:nowrap}
-/* Inline confirmation */
 .vsync-confirm{flex:none;display:inline-flex;align-items:center;gap:6px;max-width:100%}
 .vsync-confirmText{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vsync-danger{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-on-color,#fff);box-shadow:none}
 @media (hover:hover){.vsync-danger:hover:not(:disabled){background:var(--dsw-alias-state-error-primary);opacity:.9}}
-/* Menu */
 .vsync-menuWrap{position:relative;display:inline-flex}
 .vsync-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;min-width:140px;padding:4px;border:.5px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));box-shadow:var(--dsw-shadow-lv3)}
 .vsync-menuItem{display:flex;align-items:center;min-height:30px;padding:4px 8px;border:none;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;line-height:20px;text-align:left;cursor:pointer;white-space:nowrap}
 @media (hover:hover){.vsync-menuItem:hover{background:var(--dsw-alias-interactive-bg-hover)}.vsync-menuDanger:hover{background:var(--dsw-alias-interactive-bg-hover-danger,var(--dsw-alias-interactive-bg-hover))}}
 .vsync-menuDanger{color:var(--dsw-alias-state-error-primary)}
-/* Library */
 .vsync-sectionHead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
 .vsync-sectionHead h2{margin:0}
 .vsync-sectionMeta{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:20px;font-variant-numeric:tabular-nums}
@@ -167,7 +159,6 @@ a.vsync-icon{text-decoration:none}
 @media (hover:none){.vsync-subrowDelete{opacity:1}}
 .vsync-icon:disabled{cursor:not-allowed;opacity:.35}
 :where(.vsync-page[data-within~="767"]){.vsync-cover{width:64px;height:86px}.vsync-cardFoot .vsync-actions{flex-wrap:wrap}.vsync-subrows{padding-left:8px}.vsync-poster{width:48px;height:27px}.vsync-confirmText{white-space:normal}.vsync-row{flex-wrap:wrap}.vsync-row>.vsync-actions,.vsync-row>.vsync-confirm{margin-left:auto}}
-/* Watched marks */
 .vsync-episodeMain{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .vsync-episode{align-items:center}
 .vsync-watchBar{display:block;height:2px;border-radius:1px;background:var(--dsw-alias-border-l3);overflow:hidden}
@@ -193,7 +184,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-subrow[data-cached=false] .vsync-episodeTitle,.vsync-subrow[data-cached=false] .vsync-episodeNo,.vsync-episode[data-cached=false] .vsync-episodeTitle,.vsync-episode[data-cached=false] .vsync-episodeNo{color:var(--dsw-alias-label-caption)}
 .vsync-cacheDot{flex:none;width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--dsw-alias-label-caption)}
 @media (prefers-reduced-motion:reduce){.vsync-spinner{animation-duration:2.4s}.vsync-skeletonRow{animation:none}}
-/* Tabs, source picker */
 .vsync-picker{margin-bottom:12px}
 .vsync-segment{display:inline-flex;max-width:100%;box-sizing:border-box;gap:2px;margin-bottom:10px;padding:2px;overflow-x:auto;border-radius:12px;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3);scrollbar-width:none}
 .vsync-segment::-webkit-scrollbar{display:none}
@@ -204,7 +194,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-picker .vsync-tabs{margin-bottom:0}
 .vsync-emptyActions{margin-top:16px;display:inline-flex;gap:8px}
 :where(.vsync-page[data-within~="767"]){.vsync-segment{display:flex}.vsync-seg{flex:1 0 auto}}
-/* Library details, room preview, avatars, room side tabs */
 .vsync-posterCover{width:36px;height:48px;object-fit:cover;border-radius:6px}
 .vsync-poster.vsync-libCover{width:60px;height:80px;object-fit:cover;border-radius:6px}
 .vsync-posterEmpty.vsync-libCover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -235,14 +224,12 @@ a.vsync-icon{text-decoration:none}
 .vsync-badgeHere{color:var(--dsw-alias-state-business-primary)}
 .vsync-preload{flex:none;position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .vsync-following{color:var(--dsw-alias-state-business-primary)}
-/* Library rows say the short thing first, the on-disk details muted below; Details is a plain link in the accent colour */
 .vsync-rowMuted{color:var(--dsw-alias-label-caption)}
 .vsync-detailsToggle{color:var(--dsw-alias-state-business-primary);text-decoration:none;align-self:flex-start}
 @media (hover:hover){.vsync-detailsToggle:hover{color:var(--dsw-alias-state-business-primary);text-decoration:underline}}
 .vsync-content,.vsync-picker,.vsync-card,.vsync-cardBody,.vsync-show,.vsync-tabPanel{min-width:0}
 .vsync-rowTitle,.vsync-tag{overflow-wrap:anywhere}
 @media (pointer:coarse){.vsync-icon{width:40px;height:40px}.vsync-btn{min-height:36px}.vsync-chip,.vsync-tab{height:32px}.vsync-seg{height:36px}}
-/* Phones */
 :where(.vsync-page[data-within~="640"]){
   .vsync-note{display:none}
   .vsync-heading{padding-top:14px;margin-bottom:6px}
@@ -256,10 +243,8 @@ a.vsync-icon{text-decoration:none}
   .vsync-row>.vsync-actions,.vsync-row>.vsync-confirm{flex:1 1 100%;margin-left:0}
   .vsync-row>.vsync-actions .vsync-btn{flex:1;height:36px}
   .vsync-row>.vsync-actions .vsync-ask{flex:0 0 40px;padding:0}
-  /* A row whose actions are icons only keeps them beside its text; a row of buttons goes under it. */
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)){flex:none;margin-left:auto;gap:0}
   .vsync-row>.vsync-actions:not(:has(.vsync-btn)) .vsync-icon{width:36px}
-  /* A long title keeps the row's width; its type drops under it. */
   .vsync-row .vsync-cardHead{flex-wrap:wrap;column-gap:8px}
   .vsync-posterCover{width:56px;height:75px}
   .vsync-poster{width:96px;height:54px}
@@ -294,7 +279,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-shelf{margin-top:24px}
 :where(.vsync-page[data-within~="767"]){.vsync-filter{flex:1 1 40%}.vsync-filter .vsync-field,.vsync-year{width:100%}.vsync-book .vsync-actions{justify-content:flex-start}}
 @media (pointer:coarse){.vsync-filter .vsync-field,.vsync-pick{font-size:16px}}
-/* Covers fill the card's height, cropped from the top; on phones they stay small and fixed (below). */
 :where(.vsync-page:not([data-within~="640"])){
   .vsync-card{align-items:stretch}
   .vsync-card>.vsync-cover{height:auto;min-height:112px;align-self:stretch;object-position:top}
@@ -314,13 +298,10 @@ a.vsync-icon{text-decoration:none}
   .vsync-card .vsync-cardFoot .vsync-actions{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px}
   .vsync-card .vsync-cardFoot .vsync-actions>*{flex:1 1 auto}
   .vsync-card .vsync-cardFoot .vsync-actions>.vsync-icon{flex:none}
-  /* Ask is an icon in the card's corner, so the row under the title keeps the download and its format together in any language. */
   .vsync-card{position:relative}
   .vsync-card .vsync-cardHead{padding-right:40px}
   .vsync-card .vsync-cardFoot .vsync-actions .vsync-ask{position:absolute;top:6px;right:6px;width:40px;padding:0;border:0;box-shadow:none;background:none}
   .vsync-card .vsync-cardFoot .vsync-actions .vsync-pick{flex:0 1 auto;min-width:64px;max-width:none}
-  /* A book has one action (download in a format): it sits beside the cover, under the title and the info line, so the
-     small cover leaves no gap. A show's several actions take the full width under the cover. */
   .vsync-book .vsync-cardBody>.vsync-cardFoot{grid-column:2;margin-top:6px}
   .vsync-card:not(.vsync-book) .vsync-cardFoot{display:contents}
   .vsync-card:not(.vsync-book) .vsync-detailsToggle{grid-column:2;justify-self:start}
@@ -329,14 +310,12 @@ a.vsync-icon{text-decoration:none}
   .vsync-filterBox[data-open=false] .vsync-filters{display:none}
   .vsync-filterBox[data-open=true] .vsync-filters{padding:10px;border-radius:12px;box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-border-l3)}
 }
-/* Touch screens: every control at least 40 px tall. */
 @media (pointer:coarse){
   .vsync-btn,.vsync-card .vsync-cardFoot .vsync-actions .vsync-btn{min-height:40px;height:auto}
   .vsync-chip,.vsync-tab,.vsync-seg{min-height:40px;height:40px}
   .vsync-filter .vsync-field,.vsync-pick{height:40px}
   .vsync-metaButton{min-height:40px}
 }
-/* The Watching tab: the Continue card, ratings, picks and room cards over the kit's Surface; colours come from DSH and the kit. */
 .vsync-pageTabs{max-width:400px;margin:0 0 20px}
 .vsync-tabCount{margin-left:6px}
 .vsync-watching .vsync-section h2{color:var(--dsw-alias-label-primary);font-size:15px;font-weight:600;line-height:22px}
@@ -368,11 +347,9 @@ a.vsync-icon{text-decoration:none}
 .vsync-feedPick .vsync-pickWhy{margin:0 4px}
 .vsync-feedSection .vsync-more{display:flex;margin-top:0}
 :where(.vsync-page[data-within~="640"]){.vsync-cc{flex-direction:column;gap:14px}.vsync-ccPoster{width:112px;height:150px}.vsync-ccStrip .uk-segmentsLabelled{flex-wrap:wrap;row-gap:4px}.vsync-ccStrip .uk-segments{flex-basis:100%}}
-/* Interface chrome is not selectable and pictures don't drag; titles, recaps and reasons stay selectable. */
 .vsync-pageTabs,.vsync-ccActions,.vsync-rateAnswers,.vsync-ccLive,.vsync-sectionMeta,.vsync-sectionHead h2,.vsync-actions,.vsync-tabCount,.vsync-ccStrip,.vsync-rateHead .uk-tile{user-select:none;-webkit-user-select:none}
 .vsync-page img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 .vsync-ccActions .uk-touch .uk-touch,.vsync-rateAnswers .uk-touch{font-size:13px}
-/* Player bar, danmaku, full screen */
 .vsync-playerBar{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);border-bottom:.5px solid var(--dsw-alias-border-l4)}
 .vsync-grow{flex:1}
 .vsync-danmakuToggle[aria-checked=true]{color:var(--dsw-alias-state-business-primary);box-shadow:inset 0 0 0 var(--dsh-hairline-width,.5px) var(--dsw-alias-state-business-primary)}
@@ -393,7 +370,6 @@ a.vsync-icon{text-decoration:none}
 .vsync-player[data-covering=true]{position:fixed;inset:0;z-index:1000;height:min(100%,100dvh)}
 .vsync-player:fullscreen .vsync-stageWrap,.vsync-player[data-covering=true] .vsync-stageWrap{flex:1;aspect-ratio:auto}
 .vsync-player:fullscreen .vsync-playerBar,.vsync-player[data-covering=true] .vsync-playerBar{background:#000;color:#fff;border-bottom:0;padding-bottom:max(6px,env(safe-area-inset-bottom))}
-/* Comments */
 .vsync-comments{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:8px 16px 16px}
 .vsync-commentNote{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
 .vsync-commentList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;align-self:stretch}

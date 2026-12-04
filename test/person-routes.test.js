@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createPersonRoutes } from '../src/person-routes.js'
 
-/** The routes over a stand-in hub, as DSH's Fetch layer calls them, with `who` signed in (or nobody). */
 function routes(hub, who = null) {
   const list = createPersonRoutes({ hub: () => hub, identity: () => ({ current: () => who }) })
   return async (method, path, body) => {

@@ -1,24 +1,3 @@
-/**
- * Shelves: the books each person fetched, as files they can download again.
- *
- * A book is one file per (source, work, format), kept under
- * `<dir>/files/<key>/` and shared by every shelf that holds it. A shelf entry
- * is one person's record of it (title, author, cover, when). Files are a
- * cache under `capBytes`: past it the least recently used go (never one
- * being fetched), and their entries stay on the shelf as `removed`, to be
- * fetched again with one tap. Deleting an entry deletes the file once no
- * shelf holds it.
- *
- * A format the source does not have is made with the converter (Calibre's
- * `ebook-convert`) from the best format it does have, when the converter is
- * installed; otherwise only the source's own formats are offered.
- *
- * `books.json` keeps the shelves and files; it is written whole, through a
- * temporary file, after every change. It also keeps who each shelf belongs
- * to (`people`: shelf key → the sign-in id and name last seen on it), learned
- * from the person's own requests, so the assistant can name a person whose
- * shelf is keyed by a hash it cannot compute.
- */
 import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
@@ -50,7 +29,6 @@ const ENTRY = /^[0-9a-f-]{36}$/
 
 export const fileKey = (source, id, format) => createHash('sha256').update(`${source}\n${id}\n${format}`).digest('hex').slice(0, 24)
 
-/** A `Content-Disposition` that keeps the full name (any script) and gives older clients a plain fallback. */
 export function attachment(name) {
   const fallback = name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_') || 'book'
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(name)}`
@@ -60,7 +38,7 @@ function runConverter(command, input, output) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, [input, output], { stdio: ['ignore', 'ignore', 'pipe'], detached: true })
     let stderr = ''
-    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGTERM') } catch { /* gone */ } }, CONVERT_TIMEOUT_MS)
+    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGTERM') } catch { } }, CONVERT_TIMEOUT_MS)
     child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000) })
     child.on('error', (error) => { clearTimeout(timer); reject(error) })
     child.on('close', (code) => {
@@ -71,16 +49,6 @@ function runConverter(command, input, output) {
   })
 }
 
-/**
- * @param {object} options
- * @param {string} options.dir - `<stateDir>/books`
- * @param {Map<string, object>} options.sources - by id; book downloads use `info` and `downloadFile`
- * @param {number} options.capBytes - the most disk book files may use; 0 for no limit
- * @param {{ command: string, available: () => Promise<boolean> }} options.converter
- * @param {{ register: (sourceId: string, url: string) => string | null }} options.covers
- * @param {{ warn: Function }} options.logger
- * @param {() => void} [options.changed] - told whenever the shelves change, so open pages re-read
- */
 export function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, changed = () => {}, now = Date.now }) {
   let state = { files: {}, shelves: {}, people: {} }
   const stateFile = join(dir, STATE_FILE)
@@ -121,7 +89,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
     return Object.values(state.files).filter(file => file.state === 'ready').reduce((sum, file) => sum + (file.bytes ?? 0), 0)
   }
 
-  /** Remove the least recently used ready files until the cap holds. */
   async function enforceCap() {
     if (!(capBytes > 0)) return
     let total = await usedBytes()
@@ -134,7 +101,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
     }
   }
 
-  /** Fetch one file (download, convert when needed) into `files/<key>/`. */
   async function fetchFile(key, { source: sourceId, id, format }, signal) {
     const source = sources.get(sourceId)
     const work = await source.info(id)
@@ -168,7 +134,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
     }
   }
 
-  /** A ready file that vanished from disk is `removed` (fetched again with a tap); one with nothing to read is `failed`, and deleted. */
   async function checkReady(key, file) {
     const path = join(dir, 'files', key, file.name ?? '')
     if (!await stat(path).then(info => info.isFile(), () => false)) {
@@ -221,7 +186,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
     async load() {
       const { value } = await readJson(stateFile, { logger, valid: loaded => typeof loaded?.files === 'object' && loaded.files !== null && typeof loaded.shelves === 'object' && loaded.shelves !== null })
       if (value !== undefined) state = { people: {}, ...value }
-      // A fetch cut by a restart starts again; a file that vanished from disk is marked removed.
       for (const [key, file] of Object.entries(state.files)) {
         if (file.state === 'fetching') start(key, file)
         else if (file.state === 'ready') await checkReady(key, file)
@@ -230,10 +194,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       await this.sweep()
     },
 
-    /**
-     * A folder under files/ that no record names and that is newer than the saved shelves is a fetch a crash cut off
-     * before its save: deleted. An older one stays: its record was lost with a damaged shelves file, set aside to restore.
-     */
     async sweep() {
       const savedAt = await stat(stateFile).then(info => info.mtimeMs, () => null)
       if (savedAt === null) return
@@ -244,10 +204,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       }
     },
 
-    /**
-     * Note who a verified person is, so their shelf can be found by name; saved only when it changed.
-     * @param {{ key: string, id: string, name: string, verified: boolean }} person - from `personOf`
-     */
     async seen(person) {
       if (!person.verified) return
       const known = state.people[person.key]
@@ -256,11 +212,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       await save()
     },
 
-    /**
-     * The shelf key of a named person: their sign-in id, or the name they sign in with (any case), as seen on
-     * their own requests. Without anyone seen and no one's shelf but the owner's, the single owner's shelf; an empty
-     * name is the only person seen.
-     */
     shelfOf(name = '') {
       const people = Object.entries(state.people)
       const known = people.map(([, person]) => (person.name ? `${person.name} (${person.id})` : person.id)).join(', ')
@@ -289,11 +240,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       }
     },
 
-    /**
-     * Put a work on a person's shelf in `format` and fetch it unless the file is already here.
-     * @param {string} person
-     * @param {{ source: string, id: string, format: string, title?: string, author?: string, by?: string }} input
-     */
     async add(person, { source: sourceId, id, format, title = '', author = '', by = '' }) {
       const source = sources.get(sourceId)
       if (source === undefined || typeof source.downloadFile !== 'function') throw codedError('not_found', `no source ${sourceId}`)
@@ -314,7 +260,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       return describe(entry)
     },
 
-    /** Fetch an entry's file again (it failed, or was removed to save space). */
     async retry(person, entryId) {
       const entry = shelf(person).find(one => one.entry === entryId)
       if (entry === undefined) throw codedError('not_found', 'not on this shelf')
@@ -339,7 +284,6 @@ export function createBooks({ dir, sources, capBytes = 0, converter, covers, log
       return { removed: entryId }
     },
 
-    /** The file behind a person's entry, when it is ready. */
     async file(person, entryId) {
       if (!ENTRY.test(String(entryId))) return null
       const entry = shelf(person).find(one => one.entry === entryId)

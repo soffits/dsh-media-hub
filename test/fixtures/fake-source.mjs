@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * A stand-in source command for tests: speaks the protocol of
- * docs/source-protocol.md with no network. Episodes are copies of
- * FAKE_SOURCE_SAMPLE (or a few bytes), FAKE_SOURCE_EPISODES of them (default
- * 3), FAKE_SOURCE_DELAY_MS apart. A second work (a long one, 12 episodes)
- * answers to a search for 长剧. FAKE_SOURCE_SLOW_KIND names a search kind that
- * answers FAKE_SOURCE_SLOW_MS late. Every download run is appended to
- * FAKE_SOURCE_LOG (when set) as its --episodes range. FAKE_SOURCE_FAIL=N makes
- * episode N fail; FAKE_SOURCE_BAD_HASH=N reports a wrong hash for episode N.
- * Search hits carry covers (a made-up CDN URL), popularity and the other
- * descriptive fields; `info` adds related works. The `cover` verb writes a
- * small PNG whose colour follows the URL, and appends the URL to
- * FAKE_SOURCE_COVER_LOG (when set); FAKE_SOURCE_COVER_FAIL makes it fail, and
- * FAKE_SOURCE_COVER_BYTES makes it write that many bytes of junk instead.
- * Extra words on the command line before the verb (the config's fixed
- * arguments) are ignored. `info` lists two qualities (1080 and 720) and a
- * download's log line ends in `@<quality>` when it was given one. `danmaku`
- * answers two comments per episode (at 1.5 s and 3 s, saying which episode),
- * and `comments` two pages of two, the second after cursor `c2`; each call of
- * either is appended to FAKE_SOURCE_LOG as `danmaku <n>` or `comments <cursor or first>`.
- *
- * Books: a search of kind `book`, `ebook` or `paper` answers two public-domain titles (one in
- * epub and txt, one only in txt) and appends its filter flags to
- * FAKE_SOURCE_LOG; `info` of a book id lists its formats; `download
- * --format F` writes one small file `<title>.<F>` (an epub is a zip, so it
- * starts with PK). FAKE_SOURCE_BLANK makes it write a zero-byte file, as a source does that fails quietly.
- */
 import { createHash } from 'node:crypto'
 import { deflateSync, crc32 } from 'node:zlib'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
@@ -51,7 +24,6 @@ const LONG_EPISODES = 12
 const SEASON_TWO_ID = '7600000000000000005'
 const coverUrl = id => `https://cdn.invalid/novel-pic/${id}~tplv-600.heic?x-signature=abc`
 
-/** A PNG of width x height with a vertical gradient from `top` to `bottom` (rgb triples). */
 function png(width, height, top, bottom) {
   const rows = []
   for (let y = 0; y < height; y++) {
@@ -84,7 +56,6 @@ const DRAMA_FACTS = {
   meta: [{ key: 'heat', label: 'Heat', value: '3374万' }, { key: 'cast', label: 'Cast', value: '王奕然,侯呈玥' }, { key: 'duration', label: 'Duration', value: '126 min' }, { key: 'region', label: 'Region', value: '内地' }],
 }
 
-/** Search kinds answered with books (the kind is echoed back, so any configured book kind works). */
 const BOOK_KINDS = ['book', 'ebook', 'paper']
 
 const BOOKS = {
@@ -128,7 +99,6 @@ if (command === 'search' && BOOK_KINDS.includes(flag('--kind'))) {
 } else if (command === 'search') {
   if (flag('--kind') === process.env.FAKE_SOURCE_SLOW_KIND) await sleep(Number(process.env.FAKE_SOURCE_SLOW_MS ?? 3000))
   if (positional.includes('分页')) {
-    // Two pages: two works, then one more.
     const at = args.includes('--offset') ? Number(flag('--offset')) : 0
     const work = (id, title, plays) => ({ id, title, author: '测试影业', kind: 'drama', score: 8, blurb: '分页测试。', popularity: { count: plays, label: 'plays' }, episode_count: 3 })
     emit(at === 0

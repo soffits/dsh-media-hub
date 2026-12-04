@@ -1,9 +1,3 @@
-/**
- * The page's words live in locale/<tag>.json, one file per language, and nothing in the code names a language:
- * a language is added by adding its file. Every file has every key of the base language, with the same
- * placeholders, so a screen is never half in one language. Names from sources (titles, tags, blurbs) are data and
- * stay as given.
- */
 import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,7 +20,6 @@ const codeFiles = () => [
   ...readdirSync(join(root, 'src'), { recursive: true }).filter(name => name.endsWith('.js')).map(name => `src/${name}`),
 ].map(path => ({ path, text: read(path) }))
 const uiFiles = () => codeFiles().filter(({ path }) => path === 'client.js' || path.startsWith('web/'))
-/** Lines that are code, not comments. */
 const lines = text => text.split('\n').filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line))
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
 
@@ -65,7 +58,6 @@ test('every key the page asks for by name is in the base table, and every count 
 })
 
 test('no words are written into the page modules outside the locale files', () => {
-  // A literal that people would read: a child of h(), or a title, placeholder, aria-label or alt value.
   const literal = /(?:\b(?:title|placeholder|alt)\s*:\s*|'aria-label'\s*:\s*|h\([^()]*?,\s*(?:null|\{[^{}]*\})\s*,\s*)'([^'\\]*)'/g
   const words = /[A-Za-z]{2,}[^']*\s|^[A-Z][a-z]+$|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/
   const found = []
@@ -84,7 +76,6 @@ test('no language is named in code: no locale tag as a string, no CJK text outsi
   const found = []
   for (const { path, text } of codeFiles()) {
     for (const line of lines(text)) {
-      // The one place the base language is named: the end of every lookup.
       if (path === 'src/i18n.js' && /^export const BASE = /.test(line)) continue
       if (named.test(line) || cjk.test(line)) found.push(`${path}: ${line.trim()}`)
     }
@@ -123,7 +114,6 @@ test('an extra locale file works with no code change', async () => {
     const locales = await readWords(dir, { warn: message => warnings.push(message) })
     assert.deepEqual(Object.keys(locales).sort(), [...Object.keys(tables), 'de'].sort())
     assert.equal(warnings.length, 1, 'a file that is not a language is skipped and logged')
-    // The viewer's lookup, as DSH's locale store walks it: their tag, its primary subtag, then the base.
     const translate = (tag, key) => chain(tag).map(one => locales[one]?.[key]).find(text => text !== undefined)
     assert.equal(translate('de-AT', 'tab.library'), `[de] ${base['tab.library']}`)
     assert.equal(translate('es', 'tab.library'), base['tab.library'])

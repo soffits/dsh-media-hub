@@ -122,7 +122,6 @@ test('the page files are named by a build that changes when one of them does', (
   assert.ok(builds.seen(first) && builds.seen(second))
   rmSync(join(dir, 'b.css'))
   assert.equal(builds.current(), '', 'a file missing is an install half done')
-  // The browser half carries the build of the files it ships with.
   assert.match(readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8'), new RegExp(`const BUILD = "${webBuild()}"`))
 })
 
@@ -135,13 +134,10 @@ test('a page file is served only as the build its address names, for good', asyn
   assert.equal(now.status, 200)
   assert.equal(now.headers.get('cache-control'), 'private, max-age=31536000, immutable')
   assert.equal((await (await get('api/settings')).json()).build, undefined)
-  // No fixed address: a module there would outlive every update in an open page.
   assert.equal((await get('web/sync.js')).status, 404)
-  // The browser half of an update can arrive before the install finished writing the page's files: its build is waited for.
   setTimeout(() => { current = 'b2'; seen.add('b2') }, 300)
   const next = await get('web/b2/sync.js')
   assert.equal(next.status, 200)
-  // A page left open on the build replaced gets nothing newer under its old address.
   const started = Date.now()
   assert.equal((await get('web/b1/sync.js')).status, 404)
   assert.ok(Date.now() - started < 1000, 'a replaced build is not waited for')

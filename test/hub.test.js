@@ -22,14 +22,12 @@ function makeService(dir, overrides = {}) {
   })
 }
 
-/** A show of `episodes` short videos in the library, ready to play as they are. */
 function show(dir, name = 'Show', episodes = 1) {
   const path = join(dir, 'library', name)
   mkdirSync(path, { recursive: true })
   for (let n = 1; n <= episodes; n++) makeVideo(join(path, `0${n}.mp4`), { seconds: 1 })
   return path
 }
-
 
 test('two viewers see each other and follow each other\'s operations', { skip: !hasFfmpeg }, async (t) => {
   const dir = tempDir()
@@ -49,7 +47,6 @@ test('two viewers see each other and follow each other\'s operations', { skip: !
   assert.deepEqual(both.members.map(m => m.name).sort(), ['Alice', 'Bob'])
   assert.equal(both.room.items[0].title, '01')
 
-  // The room waits for both before it plays, and starts both at one time a little ahead.
   a.send({ t: 'op', op: 'play' })
   const waiting = await b.next(m => m.t === 'state' && m.room.last?.op === 'play')
   assert.equal(waiting.clock.playing, false)

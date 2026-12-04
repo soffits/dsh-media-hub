@@ -1,18 +1,10 @@
-/**
- * About a show in a room: its cover, score, popularity, tags and everything
- * the source gave (web/details.js), kept with the show so no request goes to
- * the source. A related work opens in Discover in a new tab, so the room is
- * never left by accident.
- */
 import { Cover, WorkDetails, glance } from './details.js'
 import { writeNav } from './nav.js'
 import { FollowButton } from './follow.js'
 import { fill, h } from './ui.js'
 
-/** The Discover URL of a work. */
 export const discoverLink = (source, work) => `${location.origin}${location.pathname}${writeNav('', { tab: 'discover', source, kind: work.kind ?? null, work: work.id })}`
 
-/** The next season of a work: a related season whose title extends this one's ("X" then "X第二季"). */
 export function nextSeason(work) {
   if (!work?.title) return null
   return (work.related ?? []).find(other => other.relation === 'season' && other.title !== work.title && other.title.startsWith(work.title)) ?? null

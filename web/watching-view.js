@@ -1,10 +1,3 @@
-/**
- * The Watching tab, in the order of what matters now: the Continue card (the
- * show someone is in, or the one watched last), news from followed works,
- * "How was it?", picks, the shared rooms, and the other shows someone has
- * started. Which optional parts show is the `presence` setting; a part with
- * nothing to show takes no room.
- */
 import { ContinueCard } from './continue-card.js'
 import { continueSubject, continueWatching } from './continue.js'
 import { Poster, showMeta } from './library-view.js'
@@ -12,10 +5,8 @@ import { PicksSection, RatingsSection } from './presence-view.js'
 import { RoomsSection } from './rooms-view.js'
 import { Btn, K, React, api, asPersonPaying, displayName, fill, h, plural, post } from './ui.js'
 
-/** Shows with news from a followed work: a new season added, or more episodes. */
 export const withNews = library => (library?.shows ?? []).filter(show => show.newSeason || show.newEpisodes)
 
-/** One show in a list: its poster, title, what is known, and its buttons. */
 function ShowRow({ show, title, meta, children }) {
   return h(K.Surface, { as: 'li', className: 'vsync-row vsync-roomCard' },
     h(Poster, { show }),
@@ -25,7 +16,6 @@ function ShowRow({ show, title, meta, children }) {
     h('span', { className: 'vsync-actions' }, children))
 }
 
-/** Opens a room for this person alone on a library show (watching alone is the default; the room offers sharing). */
 function StartButton({ t, show, label, variant, onOpen, onStarted }) {
   const [busy, setBusy] = React.useState(false)
   const start = async () => {
@@ -53,7 +43,6 @@ function NewsRow({ t, show, onOpen, onChanged }) {
   h(StartButton, { t, show, label: t('library.watch'), variant: 'primary', onOpen, onStarted: dismiss }))
 }
 
-/** The page's settings that shape this tab, and the configured sources (for their names), loaded once. */
 function useSettings() {
   const [settings, setSettings] = React.useState({ presence: { continue: true }, sources: [] })
   React.useEffect(() => {
@@ -72,7 +61,6 @@ export function WatchingTab({ t, rooms, library, onOpen, onChanged, onGo, onOpen
   const subject = presence.continue ? continueSubject(rooms, shows) : null
   const others = continueWatching(shows).filter(show => show.path !== subject?.show?.path)
   const news = withNews(library)
-  // A rating or a finished show changes what "How was it?" asks; the library's watched marks say when.
   const watchedVersion = shows.map(show => show.watchedAt ?? 0).join(',')
   const quiet = rooms !== undefined && rooms.length === 0 && library !== null && subject === null && others.length === 0 && news.length === 0
   return h('div', { className: 'vsync-tabPanel vsync-watching' },

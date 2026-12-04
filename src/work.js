@@ -1,12 +1,5 @@
-/**
- * What the library keeps of a work from a source (the copy saved with a show):
- * the offline fallback for when the source can't answer (src/live-work.js),
- * with its related works one level deep and its episode titles. Pure.
- */
-
 const RELATED_FIELDS = ['id', 'title', 'kind', 'relation', 'author', 'score', 'cover', 'popularity', 'episodes', 'status', 'tags']
 
-/** The part of an `info` document worth keeping, with the time it was taken. */
 export function snapshotOf(info, at) {
   const related = (info.related ?? []).map(work => Object.fromEntries(RELATED_FIELDS.map(field => [field, work[field] ?? null])))
   return {
@@ -29,5 +22,4 @@ export function snapshotOf(info, at) {
   }
 }
 
-/** The title the source gives episode `n` (1-based), or null. */
 export const episodeTitle = (work, n) => work?.episodeTitles?.[n - 1] || null

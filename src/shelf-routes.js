@@ -1,15 +1,3 @@
-/**
- * The shelf's routes: exact Fetch routes under DSH's `/api`, so DSH admits
- * the browser first and a `requestIdentity` provider knows who is asking.
- * Every answer is about the asking person's own shelf; each request also
- * tells the shelves who that person is (`seen`), for the assistant's tool.
- *
- *   GET  /api/media-hub/shelf                 the person's books, disk use, whether conversion is on
- *   POST /api/media-hub/shelf/add             { source, id, format, title?, author? }
- *   POST /api/media-hub/shelf/retry           { entry }
- *   POST /api/media-hub/shelf/remove          { entry }
- *   GET  /api/media-hub/shelf/file?entry=     the file, as an attachment (Range)
- */
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
@@ -20,7 +8,6 @@ import { body, failure, json } from './person-routes.js'
 
 export const SHELF_PATH = '/api/media-hub/shelf'
 
-/** A file as a Fetch response, with Range support. */
 export async function fileResponse(request, { path, name, type }) {
   const info = await stat(path).catch(() => null)
   if (info === null || !info.isFile()) return json(404, { error: { code: 'not_found', message: 'the file is gone' } })
@@ -30,10 +17,6 @@ export async function fileResponse(request, { path, name, type }) {
   return new Response(stream, { status: plan.status, headers })
 }
 
-/**
- * @param {{ books: () => object | undefined, identity: () => object | undefined }} options
- *   books: the running shelves; identity: the requestIdentity service right now, if any
- */
 export function createShelfRoutes({ books, identity }) {
   const handle = fn => async (request) => {
     const shelves = books()

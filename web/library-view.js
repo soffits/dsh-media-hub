@@ -1,8 +1,3 @@
-/**
- * The library: every show with its poster, episodes, size, download and
- * watch state; starting or continuing a room; renaming, keeping and
- * deleting a show or one episode. Deleting asks first, in place.
- */
 import { ShelfEntry, useShelf } from './books-view.js'
 import { Picture, WorkDetails } from './details.js'
 import { LibraryCard, LibraryCover } from './library-card.js'
@@ -11,7 +6,6 @@ import { Confirm, DAY_MS, EPISODE_BYTES, Icon, Menu, React, api, asPersonPaying,
 
 const titleOf = name => name.replace(/\.[^.]+$/, '')
 
-/** A show's poster: its work's cover, else a frame of its first episode. */
 export function Poster({ show }) {
   return h(Picture, {
     pictures: [show.work?.cover, show.frame],
@@ -21,10 +15,8 @@ export function Poster({ show }) {
   })
 }
 
-/** Library actions say who did them, for the watch log. */
 const asViewer = async (t, body) => ({ ...body, by: await displayName(t('guest')) })
 
-/** The countdown of a show about to be deleted, as a quiet button: keep it, or restart the countdown. */
 function Countdown({ t, show, days, onChanged }) {
   const left = Math.ceil((show.deletesAt - Date.now()) / DAY_MS)
   const text = left <= 0 ? t('library.deletesSoon') : fill(t(left === 1 ? 'library.deletesInDay' : 'library.deletesIn'), { n: left })
@@ -39,11 +31,6 @@ function Countdown({ t, show, days, onChanged }) {
   }, text)
 }
 
-/**
- * What a library row says: `lead` is the short line (how good it is, how far along, whether it is followed), `rest` the muted one
- * (what is on disk, downloads, who is in it, where the others stopped).
- */
-/** How many episodes a show has in all: its source's count, else the files on disk. */
 export const episodeCount = show => show.total ?? show.episodes
 
 export function showMeta(t, show) {
@@ -78,7 +65,6 @@ export function showMeta(t, show) {
   return { lead, rest }
 }
 
-/** What the source said about the show at a glance: score, status, how long it is. */
 function workGlance(t, show) {
   const work = show.work
   if (!work) return []
@@ -222,7 +208,6 @@ function ShowRow({ t, show, days, onOpen, onChanged, onOpenWork }) {
   })
 }
 
-/** Everything the person keeps, in one list of cards, each marked with what it is: shows and videos from the library, then the books of their shelf. */
 export function LibrarySection({ t, library, onOpen, onChanged, onOpenWork }) {
   const shows = library?.shows ?? []
   const { state: shelf, act } = useShelf()

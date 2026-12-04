@@ -1,8 +1,3 @@
-/**
- * A room's Comments tab: what people wrote about the work on its site, read
- * only, newest copy first from the hub (src/remarks.js), with more pages on
- * request.
- */
 import { formatCount } from './format.js'
 import { React, api, day, fill, h, plural } from './ui.js'
 

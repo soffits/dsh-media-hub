@@ -19,7 +19,6 @@ test('"How was it?" asks about shows finished or removed in the last two weeks, 
   ]
   const pending = pendingRatings({ shows, events, person: 'p1', now: NOW })
   assert.deepEqual(pending.map(ask => [ask.show, ask.title, ask.why]), [['/lib/gone', 'Gone', 'removed'], ['/lib/a', 'Show A', 'finished']])
-  // Another person's answer doesn't answer for them.
   assert.equal(pendingRatings({ shows, events, person: 'p2', now: NOW }).length, 3)
 })
 

@@ -1,14 +1,6 @@
-/**
- * Danmaku over the picture: the comments people posted at a moment of an
- * episode fly across it in time with the <video> playing, through Danmaku
- * (weizhenye/Danmaku, its DOM engine, served by the host as danmaku.mjs).
- * How they show (on or off, how opaque, how much of the picture they may
- * cover, how large) is each viewer's own choice, kept in this browser.
- */
 import { React, h } from './ui.js'
 
 const SETTINGS_KEY = 'media-hub.danmaku'
-/** Seconds a comment takes to cross the picture, whatever its width (the official apps use about this). */
 const CROSS_SECONDS = 8
 export const AREAS = Object.freeze([0.25, 0.5, 1])
 export const SIZES = Object.freeze(['small', 'medium', 'large'])
@@ -29,7 +21,6 @@ function loadSettings() {
   }
 }
 
-/** This viewer's danmaku settings and a way to change some of them. */
 export function useDanmakuSettings() {
   const [settings, setSettings] = React.useState(loadSettings)
   const change = React.useCallback((patch) => {
@@ -37,17 +28,13 @@ export function useDanmakuSettings() {
       const next = { ...current, ...patch }
       try {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
-      } catch { /* private mode: the choice lasts for this page */ }
+      } catch { }
       return next
     })
   }, [])
   return [settings, change]
 }
 
-/**
- * The layer over the stage. `media` is the <video> in front (the player swaps
- * elements between episodes), `items` the episode's danmaku `[{ time, text }]`.
- */
 export function DanmakuLayer({ media, items, settings }) {
   const box = React.useRef(null)
   React.useEffect(() => {

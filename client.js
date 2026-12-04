@@ -1,21 +1,3 @@
-/*
- * Browser half of dsh-media-hub: the sidebar entry (named by the `label`
- * setting, else the page's own name in the viewer's language) and its page
- * in the main column. Its words come from the plugin's locale/ folder.
- *
- * Plain JavaScript in DSH's Client module format; React comes from the
- * page's module table. DSH loads dist/client.js, this file with the build of
- * the page's files written in (scripts/build.mjs). It registers the entry, the
- * words and the styles; the page itself (search, rooms, library, one room)
- * lives in browser modules the Host half serves under /media-hub/web/
- * (page.js and the modules it imports), loaded when the page first opens.
- *
- * A link with ?media-room=<room> (or ?videosync=<room>, as links from the
- * time this was Video Sync have it) opens the page on that room; one with
- * the page's own vs-* parameters (tab, source, category: web/nav.js) opens
- * the panel on them. "Chat about this" on a card starts a conversation
- * through the Web UI's workspace service with a draft the person sends.
- */
 window.__ModuleLoader__.load({
   id: '@soffits/dsh-media-hub',
   factory(require) {
@@ -27,19 +9,9 @@ window.__ModuleLoader__.load({
     const PANEL = 'dsh-media-hub'
     const STYLE_ID = 'dsh-media-hub'
     const LINK_PARAMS = ['media-room', 'videosync']
-    /**
-     * The build of the page's files (src/web-files.js), which the page loads from addresses named by it, since a
-     * browser keeps the first module it loaded from an address for the life of the page. Being part of this bundle,
-     * it makes an update of any page file an update of the browser half, which DSH swaps into open pages.
-     */
     const BUILD = '%WEB_BUILD%'
     const web = name => new URL(`media-hub/web/${BUILD}/${name}`, document.baseURI).href
 
-    /**
-     * Where an open page stood (its place in the URL and the room it showed), handed from the browser half DSH swaps
-     * out to the one it swaps in: DSH closes a main panel whose entry goes away, and the page's state leaves with
-     * its modules. `showing` and `openRoom` are what the mounted page reports.
-     */
     const HANDOVER = Symbol.for('@soffits/dsh-media-hub: hand-over')
     let showing = false
     let openRoom = null
@@ -54,29 +26,21 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M4.5 13.6c1 .5 2.2.8 3.5.8s2.5-.3 3.5-.8', ...stroke }))
     }
 
-    /**
-     * "Ask" through @soffits/dsh-plugin-sdk (ctx.uiActions), when it is installed: a new conversation with the
-     * item attached as a card. `source` names this plugin on the card; set in apply.
-     */
     let uiActions = null
     let sourceName = () => ''
     const chat = {
       available: () => uiActions !== null,
       start: about => uiActions?.chat({ source: '@soffits/dsh-media-hub', sourceName: sourceName(), ...about }),
     }
-    /** The points plugin's offer (ctx.points from @soffits/dsh-points), when it is installed. */
     let pointsService = null
     const points = {
       available: () => pointsService !== null,
       offer: request => pointsService.offer(request),
     }
-    /** DSH's locale store, set in apply before anything renders, so the page renders again when the viewer switches language. */
     let localeStore
     const activeLanguage = () => localeStore.getSnapshot().active
-    // Called through the store, never detached: its methods read their own `this`.
     const subscribeLocale = listener => localeStore.subscribe(listener)
 
-    /** JSON from one of the Host's routes, or `fallback` (logged) when it does not answer. */
     const getJson = (path, fallback) => fetch(new URL(path, document.baseURI))
       .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
       .catch((error) => {
@@ -84,18 +48,12 @@ window.__ModuleLoader__.load({
         return fallback
       })
 
-    /**
-     * What the entry and the page need before they show: the words (one table per locale/<tag>.json, so a
-     * language is added by adding its file), the `label` setting, and the language lookup for it.
-     */
     const loadStart = async () => {
       const [settings, words, { pick }] = await Promise.all([getJson('media-hub/api/settings', {}), getJson('media-hub/api/locales', {}), import(web('i18n.js'))])
       return { words, settings, pick }
     }
 
-    /** DSH's own components, shared through the page's module table. */
     const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
-    /** The shared kit (ctx.uiKit), once it is there; the page waits for it. */
     let kit = null
     const kitListeners = new Set()
     const kitStore = {
@@ -104,7 +62,6 @@ window.__ModuleLoader__.load({
       get: () => kit,
     }
 
-    /** The page's modules, loaded once and handed this page's React, DSH's components and the kit. */
     let pageModule
     const loadPage = () => {
       pageModule ??= Promise.all([import(web('ui.js')), import(web('page.js')), import(web('boundary.js')), import(web('nav.js'))]).then(([ui, page, boundary, nav]) => {
@@ -116,7 +73,6 @@ window.__ModuleLoader__.load({
       return pageModule
     }
 
-    /** The page's place as the swapped-out half left it, put back in the URL before the page reads it. */
     const restoreNav = (nav) => {
       if (handedSearch === null) return
       const search = nav.writeNav(location.search, nav.readNav(handedSearch))
@@ -124,7 +80,6 @@ window.__ModuleLoader__.load({
       history.replaceState(history.state, '', `${location.pathname}${search}${location.hash}`)
     }
 
-    /** A room asked for by the page's URL (?media-room=<id> or ?videosync=<id>), or handed over, taken once. */
     let linkedRoom = null
     const takeLinkedRoom = () => {
       const params = new URLSearchParams(location.search)
@@ -136,11 +91,6 @@ window.__ModuleLoader__.load({
       history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`)
     }
 
-    /**
-     * Which layout widths the panel is within, as `data-within` for panel.css (the numbers are its breakpoints).
-     * The layout follows the panel's own width, not the window's: a side bar or a split view leaves a wide
-     * window with a panel as narrow as a phone.
-     */
     const LAYOUT_WIDTHS = [640, 767, 900]
     function useWithin() {
       const box = React.useRef(null)
@@ -158,8 +108,6 @@ window.__ModuleLoader__.load({
     function MediaHubPage({ translate }) {
       const box = useWithin()
       const language = React.useSyncExternalStore(subscribeLocale, activeLanguage)
-      // A new function per language, so every view that keeps text derived from `t` builds it again;
-      // `t.language` is the viewer's tag, for Intl and for texts given per language.
       const t = React.useMemo(() => Object.assign((...args) => translate(...args), { language }), [translate, language])
       const [initialRoom] = useState(() => {
         const id = linkedRoom
@@ -220,7 +168,6 @@ window.__ModuleLoader__.load({
           }, 'media-hub: ask')
         })
 
-        // The words register first, so neither the entry nor the page ever shows a bare key.
         ctx.effect(() => {
           let live = true
           const disposers = []
@@ -256,13 +203,11 @@ window.__ModuleLoader__.load({
           }, error => console.warn('[media-hub] could not load its words and settings: %s', error.message))
           return () => {
             live = false
-            // Read before the entries go: DSH disposes this half before it applies the one swapped in.
             if (showing) globalThis[HANDOVER] = { search: location.search, room: openRoom }
             for (const dispose of disposers.reverse()) dispose()
           }
         }, 'media-hub: words, styles and entries')
 
-        // A link to a room, or to a tab, opens this panel once it is registered, as does a page handed over.
         ctx.effect(() => {
           const handed = globalThis[HANDOVER]
           delete globalThis[HANDOVER]
@@ -281,7 +226,6 @@ window.__ModuleLoader__.load({
                 layout?.selectPanel(PANEL)
                 if (layout) clearInterval(timer)
               } catch {
-                // The main slot entry is not registered yet.
               }
               if (++tries > 50) clearInterval(timer)
             }, 100)

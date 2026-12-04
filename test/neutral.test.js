@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 const root = new URL('..', import.meta.url).pathname
-/** Sites the hub must work for without knowing them: no name of one may appear in what it runs or shows. */
 const SITES = /youtube|youtu\.be|bilibili|b23\.tv|vimeo|twitch|tiktok|niconico|nicovideo|dailymotion|soundcloud/i
 const filesIn = dir => readdirSync(join(root, dir), { recursive: true }).filter(name => /\.(js|mjs|json|css)$/.test(name)).map(name => join(dir, name))
 

@@ -28,7 +28,6 @@ test('watched episodes more than one behind are trimmed; unwatched ones and the 
   const result = plan({ focuses: [5], cached: set(1, 2, 3, 4, 5, 6, 7, 8, 9, 10), finished: set(1, 2, 3, 4) })
   assert.deepEqual(result.trim, [1, 2, 3])
   assert.ok(result.protect.has(4) && result.protect.has(10) && !result.protect.has(3))
-  // Skipped, never watched: left alone, the cap deals with them later.
   assert.deepEqual(plan({ focuses: [20], cached: set(1, 2), finished: set() }).trim, [])
 })
 

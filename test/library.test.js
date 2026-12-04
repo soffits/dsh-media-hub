@@ -38,7 +38,6 @@ test('SRT becomes WebVTT', () => {
 test('subtitle text decodes from UTF-8, UTF-16 and CJK legacy encodings', () => {
   assert.equal(decodeText(new TextEncoder().encode('你好')), '你好')
   assert.equal(decodeText(Buffer.from([0xff, 0xfe, 0x60, 0x4f, 0x7d, 0x59])), '你好')
-  // "你好" in GBK
   assert.equal(decodeText(Buffer.from([0xc4, 0xe3, 0xba, 0xc3])), '你好')
 })
 

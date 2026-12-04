@@ -1,13 +1,6 @@
-/**
- * The Watching tab's optional parts, each shown only when switched on in the
- * `presence` setting and when there is something to show: "How was it?" for
- * shows finished or removed lately (one tap writes a rating to the watch
- * log), and picks from the recommender extension with the reason for each.
- */
 import { PickedWork } from './feed-view.js'
 import { Btn, Changes, K, P, React, asPerson, fillNodes, h, query } from './ui.js'
 
-/** The answers, in order, with the icon each one shows (DSH's own where it has one). */
 const ANSWERS = [
   { rating: 'loved', icon: () => h(K.Icon, { name: 'heart', size: 16 }) },
   { rating: 'fine', icon: () => h(P.IconLikeOutlineRegular, { size: 16 }) },
@@ -15,7 +8,6 @@ const ANSWERS = [
   { rating: 'unfinished', icon: () => h(K.Icon, { name: 'circle-pause', size: 16 }) },
 ]
 
-/** Loads a person route once the part is on; `null` until it answers. */
 function usePersonList(on, path, field, version) {
   const [list, setList] = React.useState(null)
   React.useEffect(() => {
@@ -60,7 +52,6 @@ export function RatingsSection({ t, on, version }) {
     h('ul', { className: 'vsync-cards' }, pending.map(ask => h(RatingRow, { key: ask.show, t, ask, onAnswered: show => setPending(pending.filter(other => other.show !== show)) }))))
 }
 
-/** The picks, each the card of its kind (watch it, or download the book) under the reason it was picked. */
 export function PicksSection({ t, on, sources, onOpen, onSaved, onOpenWork }) {
   const { discover } = React.useContext(Changes)
   const [picks] = usePersonList(on, `picks?${query({ language: t.language })}`, 'picks', discover)

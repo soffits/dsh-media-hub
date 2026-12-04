@@ -1,20 +1,8 @@
-/**
- * The hub's JSON state files. A file that can't be read is moved aside, never
- * overwritten by the next save, so one bad byte costs a restore by hand, not
- * the data. Writes go to `<file>.part` first and are renamed in, one after another.
- */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/**
- * Read a state file (an object). `value` is undefined when there is none, or when it could not be read or `valid` turned it down;
- * then `damaged` is true and the file now sits beside as `<file>.bad-<time>`.
- * @param {string} file
- * @param {{ logger: { warn: Function }, valid?: (value: unknown) => boolean, now?: () => number }} options
- * @returns {Promise<{ value: any, damaged: boolean }>}
- */
 export async function readJson(file, { logger, valid = isObject, now = Date.now }) {
   let problem
   try {
@@ -40,14 +28,8 @@ async function writeWhole(file, body) {
   await rename(`${file}.part`, file)
 }
 
-/** Write a value whole: beside the file, then renamed over it. */
 export const writeJson = (file, value) => writeWhole(file, serialize(value))
 
-/**
- * Saves of one file in the order they were asked for, each taking the value as it is at the call. A failed save is logged.
- * @param {string} file
- * @param {{ warn: Function }} logger
- */
 export function createJsonSaver(file, logger) {
   let saving = Promise.resolve()
   return {

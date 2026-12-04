@@ -9,11 +9,6 @@ import { MEDIA } from './sources/index.js'
 
 const DSH_HOME = process.env.DSH_HOME || join(homedir(), '.dsh')
 
-/**
- * Where the plugin keeps rooms, the library, shelves and prepared media by default: `media-hub` in DSH's home, or
- * the `videosync` folder of an earlier Video Sync install when only that one exists. Its shows and watch log name
- * their files by absolute path, so that folder is used where it is rather than moved.
- */
 export function defaultStateDir(home = DSH_HOME, exists = existsSync) {
   const current = join(home, 'media-hub')
   const earlier = join(home, 'videosync')
@@ -22,7 +17,6 @@ export function defaultStateDir(home = DSH_HOME, exists = existsSync) {
 
 export const DEFAULT_STATE_DIR = defaultStateDir()
 
-/** A name shown to people: one string, or `{ <tag>: text }` with a text per language, picked for the viewer (src/i18n.js). */
 const Label = z.union([z.string(), z.dict(z.string())])
 
 const SourceConfig = z.object({
@@ -50,7 +44,6 @@ const SourceConfig = z.object({
     .description('Extra environment variables for the command.'),
 })
 
-/** The hosts a per-host rule names; shared by `proxies` and `cookies` (src/hosts.js). */
 const hostFields = () => ({
   hosts: z.array(z.string()).default([])
     .description('Hosts it applies to: example.com (that host and every host under it), .example (every host ending so), * (every host).'),
@@ -83,7 +76,6 @@ const CookieRule = z.object({
   ...hostFields(),
 })
 
-/** Default sources, each hidden while its command is not installed: Fanqie (fanqie-cli) for short dramas, audiobooks and novels, and bookfetch (bookfetch-cli) for ebooks and papers. */
 const DEFAULT_SOURCES = Object.freeze([
   {
     id: 'fanqie',

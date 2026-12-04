@@ -1,25 +1,3 @@
-/**
- * The library: shows in the library folders (a folder of episodes, or one
- * file), what they hold, and what people did with them.
- *
- * Per show, `shows.json` in the state folder keeps what the files can't say:
- * where its source came from, how many episodes it will have, how far each
- * episode was watched and which to the end, where the viewers stopped,
- * whether it is kept. Progress is shared by everyone who watched together;
- * each viewer's own last stop is kept too, to show where it differs.
- * A show counts as watched when its last episode was watched to the end, or
- * every episode was. That starts a countdown: the show is deleted
- * `autoDeleteDays` later unless someone keeps it, or a room has it open; only
- * shows in the hub's own library folder, never in the user's other folders.
- * Keeping cancels the countdown; anyone can start it again, or restart it,
- * by hand. Watching the show again doesn't touch it; finishing it again
- * restarts it like a new finish.
- *
- * A show from a source lists all its episodes (src/episodes.js) but keeps
- * only some on disk: the rolling cache (src/cache.js) fetches and drops
- * episodes through `dropEpisodes` and `cacheInfo`, unless the show is
- * pinned (kept offline), which the cache never trims.
- */
 import { mkdir, readFile, readdir, rename, rm, stat, statfs, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { episodeNumber, isSourced, keyOf, noteFor, numbersOf, slotsOf, titleOf } from './episodes.js'
@@ -31,25 +9,17 @@ import { safeRecap } from './presence.js'
 import { isNearEnd } from './watchlog.js'
 
 const DAY_MS = 86_400_000
-/** A viewer's own stop is worth showing when it is this far from the shared one. */
 const STOP_DIFF_S = 30
-/** Reaching the end again this long after the last finish counts as watching it again. */
 const REFINISH_MS = 3_600_000
 const MAX_NAME = 120
 const SUMS = 'SHA256SUMS.txt'
 
-/** A file or folder name someone typed: no path separators, no control characters, not hidden. */
 export function cleanName(value) {
   const name = String(value ?? '').replace(/[\u0000-\u001f\u007f/\\]/g, '').trim().slice(0, MAX_NAME)
   if (name === '' || name.startsWith('.')) throw codedError('invalid', 'give a name')
   return name
 }
 
-/**
- * Seasons of one work sit together: a show with a `group` key goes next to the
- * first member of its group in the list (oldest season first), and says which
- * season it is and how many there are. Shows without a group keep their place.
- */
 export function groupSeasons(shows) {
   const members = new Map()
   for (const show of shows) if (show.group) members.set(show.group, [...(members.get(show.group) ?? []), show])
@@ -66,20 +36,6 @@ export function groupSeasons(shows) {
   shows.splice(0, shows.length, ...ordered)
 }
 
-/**
- * @param {object} options
- * @param {string[]} options.roots - library folders; the first one receives downloads
- * @param {string} options.stateDir
- * @param {number} options.autoDeleteDays - 0 keeps watched shows
- * @param {ReturnType<import('./covers.js').createCovers>} options.covers - makes the poster frame of a show's first episode
- * @param {(path: string) => boolean} options.inUse - whether an open room plays from this show
- * @param {(path: string) => object | null} options.download - the download state of a show folder
- * @param {(path: string) => void} options.forget - stop anything working on a show being removed
- * @param {(type: string, fields: object) => void} [options.record] - library actions for the watch log
- * @param {() => void} [options.changed] - told whenever the notes change or an episode file is deleted, so open pages re-read
- * @param {{ info: Function, warn: Function }} options.logger
- * @param {() => number} [options.now]
- */
 export function createLibrary(options) {
   const { roots, stateDir, covers, inUse, download, forget, logger, now = Date.now } = options
   const metaFile = join(stateDir, 'shows.json')
@@ -104,14 +60,12 @@ export function createLibrary(options) {
     save()
   }
 
-  /** The absolute path of a show, if it is one directly inside a library folder. */
   function showPath(path) {
     if (typeof path !== 'string') return null
     const target = resolve(path)
     return roots.includes(dirname(target)) && !basename(target).startsWith('.') ? target : null
   }
 
-  /** Sourced shows still inside a library folder: a record left from a folder no longer configured is kept but not managed. */
   const sourcedPaths = () => Object.keys(meta).filter(path => isSourced(meta[path]) && showPath(path) === path)
 
   function requireShow(path) {
@@ -120,13 +74,11 @@ export function createLibrary(options) {
     return target
   }
 
-  /** The show folder or file an episode path belongs to, or null. */
   function showOf(episodePath) {
     if (typeof episodePath !== 'string') return null
     return showPath(episodePath) ?? showPath(dirname(episodePath))
   }
 
-  /** Episode files of a show, in order, with sizes. */
   async function episodeFiles(path) {
     const info = await stat(path).catch(() => null)
     if (info === null) return null
@@ -140,7 +92,6 @@ export function createLibrary(options) {
     return files
   }
 
-  /** An episode file of a show folder, what was prepared from it and the subtitles beside it. */
   async function deleteEpisode(target, name) {
     await dropPrepared(cacheDir, join(target, name))
     await rm(join(target, name), { force: true })
@@ -158,7 +109,6 @@ export function createLibrary(options) {
     return total
   }
 
-  /** Take a deleted file out of the show's checksum list. */
   async function forgetSum(show, file) {
     const sums = join(show, SUMS)
     const text = await readFile(sums, 'utf8').catch(() => null)
@@ -167,7 +117,6 @@ export function createLibrary(options) {
 
   const note = (type, path, fields = {}) => options.record?.(type, { show: path, title: basename(path), ...fields })
 
-  /** Only the hub's own library folder (the first root) is cleaned up on its own; the other folders are the user's. */
   const autoDeletes = path => options.autoDeleteDays > 0 && dirname(path) === roots[0]
 
   function deletesAt(path) {
@@ -176,7 +125,6 @@ export function createLibrary(options) {
     return countdownFrom + options.autoDeleteDays * DAY_MS
   }
 
-  /** How far one episode was watched: { finished, position, duration }, or null when never started. */
   function watchOf(episodePath) {
     const show = showOf(episodePath)
     if (show === null) return null
@@ -189,7 +137,6 @@ export function createLibrary(options) {
     return { finished, position: at?.position ?? null, duration: at?.duration ?? null }
   }
 
-  /** How far a room item was watched: by episode number for a sourced show (it may not be on disk), else by file. */
   function watchOfItem(show, { slot, sourcePath }) {
     if (slot === undefined) return typeof sourcePath === 'string' ? watchOf(sourcePath) : null
     const entry = record(show)
@@ -199,7 +146,6 @@ export function createLibrary(options) {
     return { finished, position: at?.position ?? null, duration: at?.duration ?? null }
   }
 
-  /** Viewers whose own last stop differs from the shared one: [{ viewer, index, title, position }]. */
   function otherStops(path, slots) {
     const entry = record(path)
     const shared = entry.resume
@@ -209,11 +155,6 @@ export function createLibrary(options) {
       .map(([viewer, stop]) => ({ viewer, index: indexOf(stop.file), title: titleOf(stop.file), position: stop.position }))
   }
 
-  /**
-   * Where to continue a show: the episode the viewers stopped in and how far,
-   * or the next one when they had reached its end.
-   * @returns {{ index: number, position: number, title: string } | null}
-   */
   function resumeFrom(path, slots) {
     const entry = record(path)
     const resume = entry.resume
@@ -226,7 +167,6 @@ export function createLibrary(options) {
     return resume.position > 5 || index > 0 ? { index, position: resume.position, title: slots[index].title ?? titleOf(resume.file) } : null
   }
 
-  /** The episode the rolling cache keeps in focus when no room is open: where the viewers stopped, the next one after an ending, the first for a show nobody started; null once the last one is watched. */
   function focusOf(path, slots) {
     const entry = record(path)
     const resume = entry.resume
@@ -236,8 +176,6 @@ export function createLibrary(options) {
     if (isNearEnd(resume.position, resume.duration)) return index + 1 < slots.length ? slots[index + 1].n : null
     return slots[index].n
   }
-
-  // ------------------------------------------------------------ views
 
   async function describe(path) {
     const info = await stat(path).catch(() => null)
@@ -275,7 +213,6 @@ export function createLibrary(options) {
       deletesAt: deletesAt(path),
       resume,
       finished,
-      // Written from outside (src/presence.js); the recap only once the viewers are past what it covers.
       recap: safeRecap(entry.recap ?? null, resume ? resume.index : finished),
       steps: entry.steps ?? null,
       stepsStarted: entry.stepsStarted ?? {},
@@ -288,20 +225,17 @@ export function createLibrary(options) {
 
   return {
     load,
-    /** Resolves once the notes written so far are on disk. */
     flush: () => saver.settled(),
     showPath,
     showOf,
     resumeFrom: async path => resumeFrom(path, slotsOf(record(path), (await episodeFiles(path)) ?? [])),
     watchOf,
     watchOfItem,
-    /** Called with a show's path whenever its watch progress changes. */
     onChange(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
 
-    /** Every show, newest first, with totals and the free space of the download folder's disk. */
     async list() {
       const paths = []
       for (const root of roots) {
@@ -332,10 +266,6 @@ export function createLibrary(options) {
       }))
     },
 
-    /**
-     * The episodes of a sourced show for a room: one per number, with the file and the subtitles beside it when it is on disk. Null for a show without a source.
-     * @returns {Promise<{ n: number, title: string | null, path: string | null, subtitles: { path: string, label: string }[] }[] | null>}
-     */
     async directory(path) {
       const target = showPath(path)
       if (target === null || !isSourced(record(target))) return null
@@ -348,22 +278,18 @@ export function createLibrary(options) {
       }))
     },
 
-    /** Paths of the shows that came from a source. */
     async sourcedShows() {
       return sourcedPaths()
     },
 
-    /** Forget that these episodes were deleted by hand. */
     async unskip(path, numbers) {
       update(path, { skip: (record(path).skip ?? []).filter(n => !numbers.includes(n)) })
     },
 
-    /** The episode numbers on disk in a show folder. */
     async cachedNumbers(path) {
       return numbersOf(((await episodeFiles(path)) ?? []).map(file => file.name))
     },
 
-    /** What the rolling cache needs to know about a show, or null for a show without a source. */
     async cacheInfo(path) {
       const target = showPath(path)
       if (target === null || !isSourced(record(target))) return null
@@ -381,7 +307,6 @@ export function createLibrary(options) {
       }
     },
 
-    /** Every cached episode of the shows the cap counts (sourced, not pinned), with its bytes (the prepared copy included) and when it was last watched or fetched. */
     async cacheEntries() {
       const out = []
       for (const path of sourcedPaths()) {
@@ -397,7 +322,6 @@ export function createLibrary(options) {
       return out
     },
 
-    /** Delete cached episodes of a sourced show (watched, or pushed out by the cap); the show and what the viewers did stay. */
     async dropEpisodes(path, numbers, { reason }) {
       const target = requireShow(path)
       const gone = []
@@ -411,7 +335,6 @@ export function createLibrary(options) {
       return gone
     },
 
-    /** Keep a show's every episode on disk (or go back to the rolling cache). */
     async pin(path, pinned, { by = null } = {}) {
       const target = requireShow(path)
       if (!isSourced(record(target))) throw codedError('invalid', 'only a show from a source can be kept offline')
@@ -420,22 +343,17 @@ export function createLibrary(options) {
       return { path: target, pinned }
     },
 
-    /** Followed shows with when they were last checked and are next due. */
     follows: () => Object.entries(meta).filter(([, entry]) => entry.follow && isSourced(entry)).map(([path, entry]) => ({ path, follow: entry.follow, source: entry.source, group: entry.group ?? null })),
-    /** Follow a show, or stop (null). `follow` is `{ since, seen, checkedAt, nextAt }`. */
     setFollow(path, follow) {
       update(path, { follow })
       changed(path)
     },
-    /** What a check found: a new season (on the new show) or more episodes (on this one); cleared when someone looks. */
     mark: (path, patch) => update(path, patch),
-    /** Keep what the outside writes about a show (src/presence.js parseAnnotation); new steps start unpressed. */
     annotate(path, annotation) {
       const target = requireShow(path)
       update(target, { ...annotation, ...(annotation.steps !== undefined ? { stepsStarted: {} } : {}) })
       return target
     },
-    /** A suggested step was started; returns false for a step the show doesn't have. */
     stepStarted(path, id) {
       const target = requireShow(path)
       const entry = record(target)
@@ -444,14 +362,12 @@ export function createLibrary(options) {
       return true
     },
     dismiss: path => update(requireShow(path), { newSeason: null, newEpisodes: null }),
-    /** More episodes in a show's work than it had: its total grows, the rolling cache takes it from there. */
     setEpisodes(path, episodes) {
       const entry = record(path)
       update(path, { source: { ...entry.source, episodes } })
       changed(path)
     },
 
-    /** Fetch a sourced show's episodes in another quality (src/quality.js) from now on. */
     setQuality(path, quality) {
       const target = requireShow(path)
       const entry = record(target)
@@ -459,11 +375,8 @@ export function createLibrary(options) {
       update(target, { source: { ...entry.source, quality } })
     },
 
-    /** The saved (offline fallback) copy of a show's work, or null. */
     workOf: path => record(path).work ?? null,
-    /** Which source and work id a show came from (`{ source, id, ... }`), or null. */
     workSource: path => (path === null || path === undefined ? null : record(path).source ?? null),
-    /** The saved copy of a work, refreshed from its source: an offline fallback only, and no change of the show. */
     keepWork(path, work) {
       if (meta[path]) update(path, { work })
     },
@@ -471,7 +384,6 @@ export function createLibrary(options) {
       update(path, { work })
     },
 
-    /** Note a show coming from a source, before its files arrive. */
     async adopt(path, source, { pinned = false } = {}) {
       await mkdir(path, { recursive: true })
       update(path, { source, addedAt: record(path).addedAt ?? now(), ...(pinned ? { pinned: true } : {}) })
@@ -497,7 +409,6 @@ export function createLibrary(options) {
       await deleteEpisode(target, file)
       note('library.episodeDeleted', target, { episode: titleOf(file), by })
       const entry = record(target)
-      // Deleted by hand: the rolling cache doesn't fetch it again unless someone goes to it.
       if (isSourced(entry) && episodeNumber(file) !== null) update(target, { skip: [...new Set([...(entry.skip ?? []), episodeNumber(file)])] })
       const left = await episodeFiles(target)
       if (!isSourced(entry) && left !== null && left.length === 0 && download(target) === null) return this.remove(target, { by })
@@ -523,7 +434,6 @@ export function createLibrary(options) {
       return { path: next }
     },
 
-    /** Keep a show: no countdown; it stays until someone deletes it. */
     async keep(path, { by = null } = {}) {
       const target = requireShow(path)
       update(target, { keep: true })
@@ -531,7 +441,6 @@ export function createLibrary(options) {
       return { path: target, keep: true, deletesAt: null }
     },
 
-    /** Start the countdown now (or restart it): deleted `autoDeleteDays` from now unless kept. */
     async countdown(path, { by = null } = {}) {
       const target = requireShow(path)
       if (!(options.autoDeleteDays > 0)) throw codedError('invalid', 'automatic deleting is off')
@@ -542,7 +451,6 @@ export function createLibrary(options) {
       return { path: target, keep: false, deletesAt: deletesAt(target) }
     },
 
-    /** Where the viewers are in an episode; called as they watch. */
     async noteProgress(episodePath, position, duration, viewers = []) {
       const show = showOf(episodePath)
       if (show === null || !(position >= 0)) return
@@ -559,7 +467,6 @@ export function createLibrary(options) {
       else changed(show)
     },
 
-    /** An episode was watched to its end; the show may now count as watched. */
     async noteFinished(episodePath) {
       const show = showOf(episodePath)
       if (show === null) return
@@ -570,18 +477,15 @@ export function createLibrary(options) {
       const names = files.map(file => file.name)
       const keys = slotsOf(entry, files).map(slot => slot.key)
       const done = new Set([...finished].map(name => keyOf(entry, name)))
-      // A sourced show is watched through its source's list, whether or not the episodes are still on disk.
       const complete = isSourced(entry) || names.length >= (entry.source?.episodes ?? names.length)
       const lastDone = complete && keys.length > 0 && done.has(keys[keys.length - 1])
       const allDone = complete && keys.every(key => done.has(key))
-      // Finishing the show starts its countdown; finishing it again later (a rewatch) restarts it. A kept show stays kept.
       const newFinish = (lastDone || allDone) && (!entry.watchedAt || now() - entry.watchedAt > REFINISH_MS)
       update(show, { finished: [...finished], ...(newFinish ? { watchedAt: now(), countdownFrom: now() } : {}) })
       if (newFinish && !entry.keep && autoDeletes(show)) note('library.countdownStarted', show, { by: null, reason: 'watched to the end', deletesAt: new Date(deletesAt(show)).toISOString() })
       changed(show)
     },
 
-    /** Delete watched shows whose time has come, unless kept, open in a room or downloading. */
     async sweep() {
       for (const path of Object.keys(meta)) {
         const due = deletesAt(path)

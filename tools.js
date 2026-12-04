@@ -1,14 +1,3 @@
-/**
- * The assistant's Video Sync tool: open a room on local media, a library show,
- * a web video or playlist (Link, through yt-dlp) or a work from a configured source and get the link to send; list and close rooms;
- * list the library; read what was watched (the watch log); list a person's
- * book shelf or put a book on it, through the running shelves so the write
- * takes its turn with the page's.
- *
- * A separate plugin entry from the room service (index.js), so reloading
- * that row never unregisters the tool: the service is looked up as
- * `mediaHub` at call time.
- */
 import z from '@deepseek-ai/schemastery'
 import { LINK_SOURCE } from './src/sources/link.js'
 
@@ -69,7 +58,6 @@ const clock = (seconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** "1-5, 7" from [1, 2, 3, 4, 5, 7]. */
 export function ranges(numbers) {
   const out = []
   for (const n of numbers) {
@@ -80,7 +68,6 @@ export function ranges(numbers) {
   return out.map(([a, b]) => (a === b ? String(a) : `${a}-${b}`)).join(', ')
 }
 
-/** One show of the watch log for the assistant; a film or single video is spoken of without episodes. */
 export function historyView(entry) {
   const single = entry.episodes === 1
   return {
@@ -111,7 +98,6 @@ function libraryView(library) {
   }
 }
 
-/** A person's shelf for the assistant: each book with where its file stands. */
 export function shelfView(person, shelf) {
   return {
     person,
@@ -142,7 +128,6 @@ async function shelfAction(service, args, agentName) {
   return { ok: true, ...(added ? { added: { title: added.title, format: added.format, state: added.state } } : {}), ...shelfView(args.person ?? '', await books.list(key)) }
 }
 
-/** @returns {object} the tool definition */
 export function createTool({ getService, agentName = '', waitSeconds = 120 }) {
   return {
     name: 'videosync',

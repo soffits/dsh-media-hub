@@ -1,24 +1,12 @@
-/**
- * Books: the filter row of a book search, a book result as a card (pick a
- * format, add it to your shelf, then download it to this device), and My
- * books, the signed-in person's shelf in the Library tab.
- *
- * Downloads go through the shelf (src/shelf-routes.js, under DSH's /api,
- * where the person is known): the Host fetches the file through its source,
- * converts it when the format asked for is not one the source has, and keeps
- * it on that person's shelf. Getting it onto this device is web/device-copy.js.
- */
 import { Cover } from './details.js'
 import { DeviceCopy, removeDeviceCopy, useDeviceCopy } from './device-copy.js'
 import { offeredFormats } from './formats.js'
 import { LibraryCard, LibraryCover } from './library-card.js'
 import { Changes, Confirm, Icon, IconButton, Menu, Pending, bytes, canChat, chatAbout, fill, h, languageName, React, shelf, shelfUrl } from './ui.js'
 
-
 export const FORMATS = ['', 'epub', 'pdf', 'txt', 'azw3', 'mobi']
 export const SIZES = ['', '5', '20', '50', '200']
 
-/** What the shelf says about itself (conversion on or off, use of the disk), shared by every card on the page. */
 let shelfInfo = null
 const loadShelf = () => {
   shelfInfo ??= shelf().then(answer => (answer.error ? (shelfInfo = null, { entries: [], convert: false, error: answer.error }) : answer))
@@ -26,7 +14,6 @@ const loadShelf = () => {
 }
 const forgetShelf = () => { shelfInfo = null }
 
-/** The filter row of a book search; `languages` are the codes to offer (src/i18n.js `languageChoices`), `onChange` gets the whole set. */
 export function BookFilters({ t, filters, languages, onChange }) {
   const [open, setOpen] = React.useState(false)
   const active = Object.values(filters).filter(value => value !== '').length
@@ -39,7 +26,6 @@ export function BookFilters({ t, filters, languages, onChange }) {
     h('span', null, label),
     h('input', { className: 'vsync-field vsync-year', type: 'number', inputMode: 'numeric', min: 1, max: 9999, placeholder: '—', value: filters[key], onChange: event => set({ [key]: event.target.value }) }))
   return h('div', { className: 'vsync-filterBox', 'data-open': String(open) },
-    // On phones the filters fold behind this button; wider screens always show them.
     h('button', { type: 'button', className: 'vsync-btn vsync-filterToggle', 'aria-expanded': String(open), onClick: () => setOpen(!open) },
       h(Icon.Chevron, { size: 12, open }), active > 0 ? fill(t('filter.labelActive'), { n: active }) : t('filter.label')),
     h('div', { className: 'vsync-filters', role: 'group', 'aria-label': t('filter.label') },
@@ -50,7 +36,6 @@ export function BookFilters({ t, filters, languages, onChange }) {
     select(t('filter.size'), filters.maxMb, SIZES, mb => fill(t('filter.upTo'), { size: bytes(t, Number(mb) * 1e6) }), 'maxMb')))
 }
 
-/** The facts of a book in a row: author, year, language, publisher, where the file comes from. */
 function bookFacts(t, book, sourceLabel) {
   return [book.author, book.year, languageName(t, book.language), book.publisher, book.origin || sourceLabel].filter(Boolean)
 }
@@ -59,12 +44,10 @@ export function startChat(t, book, sourceLabel) {
   chatAbout({ title: book.title, lines: [bookFacts(t, book, sourceLabel).join(' · '), book.blurb], context: { source: book.source, id: book.id, kind: book.kind } })
 }
 
-/** "Ask": a new conversation about the item, as an icon; its name is the tooltip and what screen readers read. */
 export function ChatButton({ t, onClick }) {
   return canChat() && h('button', { type: 'button', className: 'vsync-icon vsync-ask', title: t('chat.about'), 'aria-label': t('chat.about'), onClick }, h(Icon.Chat))
 }
 
-/** Waits until the shelf entry is no longer being fetched. */
 function useEntry(entryId) {
   const changes = React.useContext(Changes)
   const [entry, setEntry] = React.useState(null)
@@ -86,7 +69,6 @@ function useEntry(entryId) {
 
 export const fileLink = entry => `${shelfUrl('/file').href}?entry=${encodeURIComponent(entry.entry)}`
 
-/** One book search result: facts, the formats it comes in, and a download in the one picked. */
 export function BookCard({ t, source, result }) {
   const [convert, setConvert] = React.useState(false)
   React.useEffect(() => { loadShelf().then(info => setConvert(Boolean(info.convert))) }, [])
@@ -130,7 +112,6 @@ export function BookCard({ t, source, result }) {
             h(IconButton, { label: offered.length > 1 ? t('book.download') : fill(t('book.downloadAs'), { format: chosen.toUpperCase() }), icon: Icon.Plus, primary: true, onClick: download }))))))
 }
 
-/** What the signed-in person downloaded: the shelf as the Host answers it, and the one action on an entry (remove, fetch again). */
 export function useShelf() {
   const changes = React.useContext(Changes)
   const [state, setState] = React.useState(null)
@@ -148,7 +129,6 @@ export function useShelf() {
   return { state, act }
 }
 
-/** One book of the shelf, as a library card like any other item: to save again, fetch again or delete. */
 export function ShelfEntry({ t, entry, onAct }) {
   const [confirming, setConfirming] = React.useState(false)
   const link = fileLink(entry)

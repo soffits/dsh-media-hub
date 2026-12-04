@@ -1,14 +1,6 @@
-/**
- * Whether a downloaded book holds nothing to read (pure apart from reading the file).
- *
- * A source can finish "successfully" and still hand over a shell: no bytes, a text file with only whitespace,
- * or an epub whose chapters carry titles and no text. Such a file must never count as a finished book.
- * A container this module cannot read is not called blank: an odd file is not an empty one.
- */
 import { open, readFile, stat } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
-/** An epub with fewer characters than this in every part is a shell: a chapter title is tens, a page of prose hundreds. */
 export const MIN_TEXT_CHARS = 200
 
 const MAX_ZIP_BYTES = 64 * 1024 * 1024
@@ -16,12 +8,10 @@ const END_OF_DIRECTORY = 0x06054b50
 const DIRECTORY_ENTRY = 0x02014b50
 const PARTS = /\.(?:x?html?)$/i
 const IMAGES = /\.(?:jpe?g|png|gif|webp)$/i
-/** A cover and a few pictures make no picture book; more pages of images do, and carry no text. */
 const PICTURE_BOOK_IMAGES = 4
 
 const readableLength = text => text.replace(/<[^>]*>/g, '').replace(/&#?\w+;/g, ' ').replace(/\s+/g, '').length
 
-/** The names and bodies of an archive's entries, read lazily; `null` when it is not a zip we can read. */
 function zipEntries(buffer) {
   let end = -1
   for (let at = buffer.length - 22; at >= Math.max(0, buffer.length - 22 - 0xffff); at--) {
@@ -75,11 +65,6 @@ async function textIsBlank(path) {
   }
 }
 
-/**
- * @param {string} path
- * @param {string} format - the book's format (`epub`, `txt`...)
- * @returns {Promise<boolean>} true when the file has no bytes, a text file only whitespace, or an epub no real text
- */
 export async function isBlankBook(path, format) {
   const { size } = await stat(path)
   if (size === 0) return true

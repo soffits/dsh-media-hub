@@ -1,7 +1,3 @@
-/**
- * One room: the player, its episodes, who is watching, and who did what.
- * The player and its sync live in player.js.
- */
 import { About, nextSeason } from './about-view.js'
 import { AvatarStack } from './avatars.js'
 import { Comments } from './comments-view.js'
@@ -12,7 +8,6 @@ import { PlayerBar } from './player-bar.js'
 import { Changes, Confirm, Icon, ProgressBar, React, api, asPersonPaying, base, captionText, clock, copyText, displayName, fill, h, post, progressFraction, progressText, roomLink, watchMark } from './ui.js'
 
 const TOAST_MS = 4000
-/** A wait shorter than this (a seek into what is already loaded) shows nothing. */
 const WAIT_SHOWN_AFTER_MS = 600
 
 function toastText(t, event) {
@@ -23,11 +18,6 @@ function toastText(t, event) {
   return fill(t(`toast.${last.op}`), values)
 }
 
-/**
- * The waiting room, like Plex's: the room holds until everyone can play,
- * each viewer listed as loading or ready; after a while anyone may start
- * without those still loading.
- */
 function WaitPanel({ t, view, item, onSkip, onContinue }) {
   const others = view.members.filter(member => member.clientId !== view.clientId && member.wait === 'loading')
   const names = others.map(member => member.name).join(', ')
@@ -46,13 +36,8 @@ function WaitPanel({ t, view, item, onSkip, onContinue }) {
     view.wait.canSkip && others.length > 0 && view.wait.held && h('button', { type: 'button', className: 'vsync-btn', onClick: onSkip }, fill(t('room.startWithout'), { names })))
 }
 
-/** No danmaku yet: the same empty list each time, so the layer is not rebuilt. */
 const NO_DANMAKU = Object.freeze([])
 
-/**
- * The player filling the screen with the danmaku and the bar on top: the browser's full screen for the player's box
- * where it has one, else (iPhone, which only lets a bare <video> go full screen) the box covering the page.
- */
 function useFullScreen(box) {
   const [covering, setCovering] = React.useState(false)
   const [native, setNative] = React.useState(false)
@@ -84,7 +69,6 @@ export function RoomView({ t, roomId, onLeave, onOpen }) {
   const [view, setView] = React.useState({ connection: 'connecting', room: null, members: [], needsGesture: false })
   const [toasts, setToasts] = React.useState([])
   const [copied, setCopied] = React.useState(false)
-  /** What the show's source told about its work, kept with the show (null: none, or not known yet). */
   const [about, setAbout] = React.useState(null)
   const [side, setSide] = React.useState('episodes')
   const [seasonBusy, setSeasonBusy] = React.useState(false)
@@ -120,7 +104,6 @@ export function RoomView({ t, roomId, onLeave, onOpen }) {
     }
   }, [roomId])
 
-  // The show's notes change (another viewer picked a quality, the work was read again): read them again.
   React.useEffect(() => {
     let live = true
     api(`rooms/${encodeURIComponent(roomId)}/work`).then((answer) => { if (live && answer.work) setAbout(answer) })
@@ -154,7 +137,6 @@ export function RoomView({ t, roomId, onLeave, onOpen }) {
       setTimeout(() => setCopied(false), 2000)
     }
   }
-  /** Someone watching alone opens the room to others where it stands, and gets its link to send. */
   const together = async () => {
     const answer = await post(`rooms/${encodeURIComponent(roomId)}/together`, {})
     if (answer.error) return toast(answer.error)

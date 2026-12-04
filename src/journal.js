@@ -1,17 +1,7 @@
-/**
- * Turns what happens in rooms (src/hub.js `observe`) into watch-log lines
- * and into the library's notes on each show (where the viewers stopped,
- * which episodes they finished).
- */
 import { positionAt } from './room.js'
 import { isNearEnd } from './watchlog.js'
 
-/**
- * @param {{ log: ReturnType<import('./watchlog.js').createWatchLog>, library: object, now?: () => number }} options
- * @returns {(type: string, detail: object) => void}
- */
 export function createJournal({ log, library, now = Date.now }) {
-  /** Rooms whose current episode was already logged as started. */
   const started = new Map()
 
   const base = room => ({ room: room.id, title: room.title, show: room.showPath ?? null })
@@ -28,7 +18,6 @@ export function createJournal({ log, library, now = Date.now }) {
     if (isNearEnd(at, duration)) finished(room, index, viewers)
   }
 
-  /** Log an episode's end once per time it was started. */
   function finished(room, index, viewers) {
     const key = `${room.id}/${index}`
     if (started.get(`${key}/done`)) return

@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-/**
- * A stand-in ffmpeg for an encode that takes long: it writes an HLS playlist that is playable at once, then holds
- * until it is stopped. Each start and stop is a line `start <input>` / `stop <input>` in $HELD_FFMPEG_LOG.
- */
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 

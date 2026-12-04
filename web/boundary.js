@@ -1,7 +1,3 @@
-/**
- * Catches an error thrown while the page draws, so the panel says what broke and offers a reload
- * (which also picks up modules changed by an update) instead of going blank.
- */
 export function createBoundary(React) {
   const h = React.createElement
   return class PageBoundary extends React.Component {

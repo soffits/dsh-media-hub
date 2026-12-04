@@ -50,7 +50,6 @@ test('the strip shows a few watched episodes before the current one, then what i
   assert.deepEqual(strip.slice(0, 9).map(item => item.state), ['done', 'done', 'done', 'done', 'done', 'done', 'current', 'ready', 'ready'])
   assert.equal(strip.at(-1).state, 'todo')
   assert.deepEqual(stripCounts(episodes, 7), { watched: 6, ahead: 5 })
-  // Near the end the window stays full; a short show shows every episode.
   assert.equal(episodeStrip(episodes, 40).at(-1).n, 40)
   assert.equal(episodeStrip(episodes, 40).length, STRIP_MAX)
   assert.equal(episodeStrip(episodes.slice(0, 3), 2).length, 3)

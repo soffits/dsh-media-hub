@@ -1,24 +1,14 @@
-/**
- * Shared pieces of the media hub page: React from the host page, requests
- * to the Host half, formatting, icons and two small controls (an inline
- * confirmation and a menu). The page's other modules import this one.
- */
 import { captionName, parseCaption } from './captions.js'
 import { fill } from './format.js'
 import { pick } from './i18n.js'
 
 export let React
 export let h
-/** How many times each kind of change (`shelf`) has been announced by the plugin's change stream: a view re-reads when its count moves. */
 export let Changes
-/** What the page knows of the library and the open rooms (web/known.js): set by Page, read anywhere a work is shown. */
 export let Known
-/** DSH's own components (@deepseek-ai/dsh-client-ui-primitives): Button, Tag, StateDot, SegmentedTabs, icons. */
 export let P
-/** The shared kit (@soffits/dsh-plugin-sdk, ctx.uiKit): Surface, Segments, Tile, Icon, TimeAgo, Suggested, TOUCH. */
 export let K
 
-/** Called once by client.js with the page's React, DSH's components and the kit before any view renders. */
 export function init(react, { primitives, kit }) {
   React = react
   h = react.createElement
@@ -28,31 +18,22 @@ export function init(react, { primitives, kit }) {
   Known = react.createContext({ library: null, rooms: undefined, reload: () => {} })
 }
 
-/** DSH's Button, compact on a desk and 40 px tall on touch screens: `variant` outline (default), primary, ghost or toolbar. */
 export const Btn = ({ variant = 'outline', size = 'sm', className, ...rest }) => h(P.Button, { variant, size, className: className ? `${K.TOUCH} ${className}` : K.TOUCH, ...rest })
 
 export const base = () => new URL('media-hub/', document.baseURI)
 export const LINK_PARAM = 'media-room'
 
-/** The page's words for failures, set by the page whenever its language changes (`setWords`). */
 let words = null
 export function setWords(t) { words = t }
 
-/**
- * What a failed request says to the viewer: the page's words for the reason
- * a site or route failed, else the hub's message, else a sentence with the
- * status (a proxy in front of DSH may answer with a page of its own).
- */
 export function failureText(error, status) {
   if (words !== null && error?.reason) return words(`error.${error.reason}`)
   if (typeof error?.message === 'string' && error.message !== '') return error.message
   return words === null ? `HTTP ${status}` : fill(words('error.status'), { status })
 }
 
-/** What a request that never got an answer (no network, a dropped connection) says to the viewer. */
 export const networkText = error => (words === null ? error.message : words('error.network'))
 
-/** One JSON request; failures come back as { error, code, reason } with `error` in the viewer's words. */
 async function request(url, init = {}) {
   try {
     const response = await fetch(url, init.body === undefined ? init : { ...init, headers: { 'content-type': 'application/json' } })
@@ -64,23 +45,16 @@ async function request(url, init = {}) {
   }
 }
 
-/** One request to the Host half. */
 export const api = (path, init = {}) => request(new URL(`api/${path}`, base()), init)
 
 export const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) })
 
-/** What acts for the person asking lives under DSH's own /api, where the signed-in person is known (src/person-routes.js). */
 const personUrl = path => new URL(`api/media-hub/${path}`, document.baseURI)
 export const asPerson = (path, body, init = {}) => request(personUrl(path), body === undefined ? init : { ...init, method: 'POST', body: JSON.stringify(body) })
 
-/** The points plugin's offer (ctx.points from @soffits/dsh-points, set by client.js; `available` is false without it). */
 let points = null
 export function setPoints(value) { points = value }
 
-/**
- * An action that may need a ticket (a new series, a binge night; src/points.js): when the hub answers `points`, the
- * points plugin offers it where the person is, and after a yes the action is asked again. A no answers `{ declined: true }`.
- */
 export async function asPersonPaying(path, body) {
   const offered = new Set()
   for (;;) {
@@ -91,28 +65,18 @@ export async function asPersonPaying(path, body) {
   }
 }
 
-/** The shelf's routes, under the same /api (src/shelf-routes.js). */
 export const shelfUrl = (path = '') => personUrl(`shelf${path}`)
 export const shelf = (path = '', body) => request(shelfUrl(path), body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) })
 
-/** Opens a conversation about an item (set by client.js; `available` is false without @soffits/dsh-plugin-sdk). */
 let chat = null
 export function setChat(value) { chat = value }
 export const canChat = () => chat?.available() === true
 
-/**
- * Open a conversation about an item, attached to the message box as a card the person writes beside.
- * @param {object} about
- * @param {string} about.title
- * @param {string[]} about.lines - what is shown about the item
- * @param {object} about.context - ids that let the assistant find it again
- */
 export function chatAbout({ title, lines, context }) {
   return chat?.start({ title, lines: lines.filter(Boolean), context })
 }
 export const query = values => new URLSearchParams(values).toString()
 
-/** The signed-in user's name and picture (when it has one) from the sign-in plugin, if there is one. */
 let profileRequest
 export function profile() {
   profileRequest ??= fetch(new URL('_dsh-oidc/session', document.baseURI))
@@ -123,10 +87,6 @@ export function profile() {
 
 export const displayName = fallback => profile().then(({ name }) => name || fallback)
 
-/**
- * The name of something configured (a source, a category): its configured label in the viewer's language
- * (one string, or `{ <tag>: text }`: src/i18n.js), else the page's own words under `key`, else ''.
- */
 export function nameOf(t, key, label) {
   const configured = pick(label, t.language).trim()
   if (configured !== '') return configured
@@ -136,13 +96,11 @@ export function nameOf(t, key, label) {
 
 export { fill }
 
-/** Like fill, with elements as values (a ticking time inside a sentence): the parts, in the language's own order. */
 export const fillNodes = (template, values) => template.split(/(\{\w+\})/).filter(Boolean).map((part, n) => {
   const key = /^\{(\w+)\}$/.exec(part)?.[1]
   return key !== undefined && key in values ? h(React.Fragment, { key: n }, values[key]) : part
 })
 
-/** A count in words: the `<key>.<category>` text the viewer's language's plural rules pick for `n` (Intl.PluralRules), else `<key>.other`. */
 export function plural(t, key, n) {
   const exact = `${key}.${new Intl.PluralRules(t.language).select(n)}`
   const text = t(exact)
@@ -158,7 +116,6 @@ export function clock(seconds) {
 }
 
 const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte']
-/** A size the way the viewer's language writes it (1.5 MB, 1,5 Mo): whole numbers from 10 up; plain bytes narrow (300B), as "300 byte" reads oddly. */
 export function bytes(t, value) {
   let n = Math.max(0, value ?? 0)
   let unit = 0
@@ -170,13 +127,11 @@ export function bytes(t, value) {
   return new Intl.NumberFormat(t.language, { style: 'unit', unit: BYTE_UNITS[unit], unitDisplay: unit === 0 ? 'narrow' : 'short', maximumFractionDigits: digits }).format(n)
 }
 
-/** A caption track's name for the picker: its language in that language, marked when a machine made it. */
 export function captionText(t, label) {
   const name = captionName(label)
   return parseCaption(label).auto ? fill(t('caption.auto'), { name }) : name
 }
 
-/** A language's name in the viewer's language (Intl.DisplayNames), else the text as it is (a label that names no known language). */
 export function languageName(t, code) {
   if (!code) return ''
   try {
@@ -186,10 +141,8 @@ export function languageName(t, code) {
   }
 }
 
-/** How far an episode is on its way, as a fraction, or null when that is not known. */
 export const progressFraction = progress => (Number.isFinite(progress?.fraction) ? progress.fraction : null)
 
-/** How far an episode is on its way, in the viewer's words: downloading (percent, size, speed, time left), then preparing (percent). */
 export function progressText(t, progress) {
   const fraction = progressFraction(progress)
   const percent = fraction === null ? null : Math.floor(fraction * 100)
@@ -199,14 +152,11 @@ export function progressText(t, progress) {
   else if (progress.done) parts.push(bytes(t, progress.done))
   if (progress.speed) parts.push(fill(t('progress.speed'), { speed: bytes(t, progress.speed) }))
   if (Number.isFinite(progress.eta)) parts.push(fill(t('progress.left'), { time: clock(progress.eta) }))
-  // Each part stays on one line ("228 kB/s"); a narrow screen breaks between them.
   return parts.map(part => part.replace(/ /g, '\u00a0')).join(' · ')
 }
 
-/** A bar for an episode on its way, when how far is known. */
 export const ProgressBar = ({ progress }) => (progressFraction(progress) === null ? null : h('progress', { className: 'vsync-progress', max: 1, value: progressFraction(progress) }))
 
-/** Rough size of one downloaded episode by kind, for "about N GB" before a download (src/sources/index.js keeps the same numbers). */
 export const EPISODE_BYTES = { drama: 15e6, audio: 8e6 }
 
 export const DAY_MS = 86_400_000
@@ -224,9 +174,6 @@ export async function copyText(text, label) {
     return false
   }
 }
-
-// ------------------------------------------------------------ icons
-// Drawn for this plugin on a 16-unit grid; the stroke follows the text colour.
 
 const svg = (size, ...children) => h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true, focusable: 'false' }, ...children)
 const stroke = { stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round', strokeLinejoin: 'round' }
@@ -253,29 +200,15 @@ export const Icon = {
   Chevron: ({ size = 16, open = false }) => svg(size, h('path', { d: open ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4', ...stroke })),
 }
 
-/** A small turning ring, for something that is loading. */
 export const Spinner = () => h('span', { className: 'vsync-spinner', 'aria-hidden': true })
 
-/**
- * An action shown as its icon alone, in the one icon style of the page (the same as the "more" button beside it);
- * its name is the tooltip and what screen readers read. `primary` only tints it as the row's main action.
- */
 export const IconButton = ({ label, icon, primary = false, onClick, href, download }) => h(href ? 'a' : 'button', {
   ...(href ? { href, download } : { type: 'button', onClick }),
   className: `vsync-icon${primary ? ' vsync-iconMain' : ''}`, title: label, 'aria-label': label,
 }, h(icon))
 
-/** Work in progress as a spinner, with an optional short figure (a percentage); its name is the tooltip. */
 export const Pending = ({ label, figure = null }) => h('span', { className: 'vsync-pending', role: 'status', title: label, 'aria-label': label }, h(Spinner), figure)
 
-// ------------------------------------------------------------ watched marks
-
-/**
- * How an episode row shows what was watched: watched ones dimmed with a
- * check, partly watched ones a thin bar and where they stopped; the episode
- * playing now shows neither.
- * @returns {{ state: 'watched' | 'partial' | 'none', bar: object | null, note: object | null }}
- */
 export function watchMark(t, watch, current = false) {
   if (current || watch === null || watch === undefined) return { state: 'none', bar: null, note: null }
   if (watch.finished) return { state: 'watched', bar: null, note: h('span', { className: 'vsync-watchCheck', title: t('watch.watched'), 'aria-label': t('watch.watched') }, h(Icon.Check, { size: 14 })) }
@@ -288,12 +221,6 @@ export function watchMark(t, watch, current = false) {
   }
 }
 
-// ------------------------------------------------------------ controls
-
-/**
- * An action that asks first, in place: the trigger turns into the question
- * with Cancel and the confirming button. Closing a room, deleting a show.
- */
 export function Confirm({ t, question, confirmLabel, onConfirm, onCancel, danger = true }) {
   const [busy, setBusy] = React.useState(false)
   return h('span', { className: 'vsync-confirm', role: 'group' },
@@ -311,7 +238,6 @@ export function Confirm({ t, question, confirmLabel, onConfirm, onCancel, danger
     }, confirmLabel))
 }
 
-/** Close something open on a press outside `root` or on Escape. */
 function useDismiss(open, close, root) {
   React.useEffect(() => {
     if (!open) return undefined
@@ -326,10 +252,6 @@ function useDismiss(open, close, root) {
   }, [open])
 }
 
-/**
- * A button with a small menu of actions; closes on outside click or Escape.
- * Without children it is the "more" icon; with children, a quiet text button.
- */
 export function Menu({ label, items, children, title }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef(null)
@@ -348,7 +270,6 @@ export function Menu({ label, items, children, title }) {
     }, item.label))))
 }
 
-/** An icon button that opens a small panel of settings above it; closes on outside click or Escape. */
 export function Popover({ label, icon, children }) {
   const [open, setOpen] = React.useState(false)
   const root = React.useRef(null)
@@ -358,5 +279,4 @@ export function Popover({ label, icon, children }) {
     open && h('div', { className: 'vsync-popover', role: 'dialog', 'aria-label': label }, children))
 }
 
-/** The words for a quality a source offers (src/quality.js): auto, audio, or a height. */
 export const qualityLabel = (t, quality) => (/^\d+$/.test(quality) ? fill(t('quality.height'), { n: quality }) : t(`quality.${quality}`))

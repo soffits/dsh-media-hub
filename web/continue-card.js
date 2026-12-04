@@ -1,10 +1,3 @@
-/**
- * The Continue card at the top of Watching: the show someone is in now, or
- * the one watched last, over its blurred cover. Who is in the room, the
- * title, where it stands, an episode strip, joining or continuing alone,
- * watching together, the link, asking about it, a recap without spoilers
- * (when the `recap` part is on and one was written) and suggested next steps.
- */
 import { AvatarStack } from './avatars.js'
 import { Picture } from './details.js'
 import { currentEpisode, episodeStrip, stripCounts } from './continue.js'
@@ -14,7 +7,6 @@ import { Btn, Icon, K, P, React, api, asPerson, asPersonPaying, base, canChat, c
 const names = (t, list) => new Intl.ListFormat(t.language, { type: 'conjunction' }).format(list)
 const picture = key => (key ? new URL(key, base()).href : undefined)
 
-/** The show's episodes from the library, for the strip; refreshed when where it stands changes. */
 function useEpisodes(path, version) {
   const [episodes, setEpisodes] = React.useState(null)
   React.useEffect(() => {
@@ -64,7 +56,6 @@ export function ContinueCard({ t, subject, presence, sources, onOpen, onChanged 
     setBusy(false)
     if (failure) setError(failure)
   }
-  /** A room for this show: the shared one when there is one, else a new one for this person alone (null: they said no to an extra). */
   const openRoom = async () => {
     if (room) return room.id
     const answer = await asPersonPaying('rooms', { source: 'local', path: show.path, by: await displayName(t('guest')) })

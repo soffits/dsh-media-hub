@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/** A stand-in ffmpeg for merging fetched parts in tests: the `-i` inputs, one after the other, into the last argument. */
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)

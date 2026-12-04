@@ -1,4 +1,3 @@
-/** Run at most `concurrency` jobs at once; the rest wait their turn in order. Each call answers its job's result. */
 export function createLimiter(concurrency) {
   const waiting = []
   let running = 0

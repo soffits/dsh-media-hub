@@ -8,7 +8,6 @@ import { hostMatches, parseHosts } from '../src/hosts.js'
 import { createProxies, proxyAnswers } from '../src/proxy.js'
 import { tempDir } from './helpers.js'
 
-/** A small web server: /pic answers a few bytes, /moved redirects to it, /big answers more than tests allow. */
 async function webServer(t) {
   const server = createServer((req, res) => {
     if (req.url === '/moved') return res.writeHead(302, { location: '/pic' }).end()
@@ -21,7 +20,6 @@ async function webServer(t) {
   return server.address().port
 }
 
-/** A SOCKS5 proxy (no authentication) that resolves every name to 127.0.0.1 and remembers the hosts it was asked for. */
 async function socksProxy(t) {
   const asked = []
   const server = createTcpServer((client) => {

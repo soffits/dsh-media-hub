@@ -1,19 +1,3 @@
-/**
- * What the page does for the person asking: exact Fetch routes under DSH's
- * `/api`, where a `requestIdentity` provider says who that is. A work is
- * looked up and fetched with that person's account for its site (the
- * `cookies` setting), and a room they open uses it for everyone in it.
- *
- *   GET  /api/media-hub/info?source=&id=[&language=]   a work's details, with the account its site would be read with
- *   POST /api/media-hub/fetch   { source, id, watch, together, all, quality, language, by }: into the library (the rolling cache's window, or the whole show with `all`), or watch now (`together`: open to others at once)
- *   POST /api/media-hub/rooms   { path, title, by, start }: open a room on a library show
- *   GET  /api/media-hub/ratings                { pending }: finished or removed shows to ask this person about
- *   POST /api/media-hub/ratings  { show, title, rating }: their answer, into the watch log
- *   GET  /api/media-hub/picks[?language=]   { picks, loading }: the recommender's picks for this person, from the saved copy
- *   POST /api/media-hub/steps    { path, id }: a show's suggested step was started
- *
- * `language` is the viewer's, for choosing subtitles.
- */
 import { SECURITY_HEADERS, errorBody, pick, statusOf } from './http.js'
 import { personOf } from './people.js'
 
@@ -22,7 +6,6 @@ export const PERSON_PATH = '/api/media-hub'
 export const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' } })
 export const failure = error => json(statusOf(error), errorBody(error))
 
-/** A request's JSON body, an empty object for none. */
 export async function body(request) {
   try {
     const value = await request.json()
@@ -34,10 +17,6 @@ export async function body(request) {
 
 const text = value => (typeof value === 'string' ? value : '')
 
-/**
- * @param {{ hub: () => object | undefined, identity: () => object | undefined }} options
- *   hub: the running media hub; identity: the requestIdentity service right now, if any
- */
 export function createPersonRoutes({ hub, identity }) {
   const handle = fn => async (request) => {
     const current = hub()

@@ -6,7 +6,6 @@ import { test } from 'node:test'
 import { MIN_TEXT_CHARS, isBlankBook } from '../src/blank.js'
 import { tempDir } from './helpers.js'
 
-/** A zip with every entry deflated, as an epub is. */
 function zip(files) {
   const locals = []
   const central = []

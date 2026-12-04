@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * A stand-in yt-dlp for tests, with no network. `-J` answers what the real
- * yt-dlp answered for a video, a video with subtitles and a playlist
- * (recorded in yt-dlp/, cut down): an address with `list=` is the playlist,
- * one with `captioned` the video with subtitles, one with `fail` an
- * unsupported address, anything else the video; FAKE_YTDLP_ERROR=<name>
- * fails with the recorded error of that name (yt-dlp/errors.json). Without
- * `--flat-playlist`, `-J` answers for the one item `--playlist-items` names,
- * with the formats chosen for it (a video and an audio file, or the audio
- * alone for `-f ba/b`); FAKE_YTDLP_FAIL=N makes item N unavailable. With
- * `--load-info-json`, `--skip-download` writes a WebVTT file per caption
- * asked for that the document lists, and `-f <id>` writes that format under
- * the `-o` name (a copy of FAKE_YTDLP_SAMPLE, or a few bytes), printing the
- * progress lines a real run printed for it (yt-dlp/download.jsonl) when given
- * a progress template. Every run is appended to FAKE_YTDLP_LOG (when set) as
- * one JSON array of arguments; the text of the `--cookies` file a run was
- * given goes to FAKE_YTDLP_COOKIES (when set).
- */
 import { appendFileSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)
@@ -31,7 +13,6 @@ if (process.env.FAKE_YTDLP_ERROR) {
   process.exit(1)
 }
 
-/** The progress lines a real run printed, one file after the other (the formats and their sizes come from it too). */
 const lines = readFileSync(new URL('./yt-dlp/download.jsonl', import.meta.url), 'utf8').trim().split('\n').map(line => JSON.parse(line))
 const sizes = Object.fromEntries(lines.filter(line => line.event === 'progress' && line.format !== '').map(line => [line.format, line.total]))
 const VIDEO = { format_id: '160', ext: 'mp4', vcodec: 'avc1.4D400B', acodec: 'none', filesize: sizes['160'] }

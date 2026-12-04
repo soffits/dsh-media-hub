@@ -1,9 +1,3 @@
-/**
- * Who is watching, as overlapping round avatars (the first few, then +N):
- * the person's picture when the sign-in plugin has one for this browser's
- * user, else initials on a colour taken from the name. Pressing the stack
- * opens a small list with each person's name and state.
- */
 import { h, profile, React } from './ui.js'
 
 const SHOWN = 3
@@ -16,9 +10,6 @@ function Avatar({ name, picture }) {
   return h('span', { className: 'vsync-avatar', title: name, style: { background: `hsl(${hueOf(name)} 45% 42%)` } }, initialsOf(name))
 }
 
-/**
- * @param {{ key?: string, name: string, state?: string | null, self?: boolean }[]} members
- */
 export function AvatarStack({ t, members }) {
   const [open, setOpen] = React.useState(false)
   const [mine, setMine] = React.useState(null)

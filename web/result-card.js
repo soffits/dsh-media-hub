@@ -1,9 +1,3 @@
-/**
- * One search result as a card: cover, title, score, how many watched it,
- * episodes, status and tags at a glance, with the actions to watch or save
- * it. Details (web/details.js) opens everything the source gives and the
- * other seasons and linked works, which open as a work of their own.
- */
 import { ChatButton } from './books-view.js'
 import { Cover, WorkDetails, glance, infoOf } from './details.js'
 import { FollowButton } from './follow.js'
@@ -11,11 +5,8 @@ import { hasEpisodes, resumeLabel } from './format.js'
 import { useKnownWork } from './known.js'
 import { Confirm, EPISODE_BYTES, Icon, React, Spinner, asPersonPaying, bytes, chatAbout, clock, displayName, fill, h, qualityLabel } from './ui.js'
 
-/** Episodes fetched ahead of the one being watched; the Host's `cacheAhead` default, for the size hint. */
 const WINDOW_EPISODES = 6
 
-
-/** How the episodes are fetched, for a source that offers a choice (Link); its first choice (auto) is the default. */
 function QualityPicker({ t, qualities, value, onChange }) {
   return h('select', { className: 'vsync-field vsync-pick vsync-quality', value, 'aria-label': t('quality.label'), title: t('quality.label'), onChange: event => onChange(event.target.value) },
     qualities.map(quality => h('option', { key: quality, value: quality }, qualityLabel(t, quality))))
@@ -29,7 +20,6 @@ export function Result({ t, source, result, onOpen, onSaved, onFocus, defaultOpe
   const [quality, setQuality] = React.useState(qualities[0] ?? '')
   const submitting = React.useRef(false)
   const known = useKnownWork(source.id, result.id)
-  // The episode count normally comes with the result; ask for the details only when it did not.
   const needInfo = open || result.episodes === null
   React.useEffect(() => {
     if (!needInfo) return undefined
@@ -41,7 +31,6 @@ export function Result({ t, source, result, onOpen, onSaved, onFocus, defaultOpe
   const episodes = result.episodes ?? info?.episodes ?? null
   const shown = { ...result, ...(info ?? {}), episodes, cover: result.cover ?? info?.cover }
 
-  /** One request at a time per result: a second click while one is on its way does nothing. */
   const fetchIt = async ({ watch, all = false }) => {
     if (submitting.current) return undefined
     submitting.current = true
@@ -73,7 +62,6 @@ export function Result({ t, source, result, onOpen, onSaved, onFocus, defaultOpe
   } else if (state.step === 'saved' && known.show === null) {
     actions = h('span', { className: 'vsync-pending' }, t(state.all ? 'search.savedAll' : 'search.saved'))
   } else if (known.show !== null) {
-    // Already here: say so, and offer what makes sense for it instead of saving it again.
     const { show, room } = known
     const resume = show.resume
     actions = h(React.Fragment, null,

@@ -4,14 +4,12 @@ import { ATTEMPTS, fetchResumable } from '../web/resumable.js'
 
 const FILE = new TextEncoder().encode('0123456789abcdefghijklmnopqrstuvwxyz')
 
-/** A server for FILE that honours Range and cuts each answer after `cut(call)` bytes (Infinity: sends all of it). */
 function server(cut, { ranges = true } = {}) {
   const calls = []
   const fetch = async (link, init) => {
     const from = ranges ? Number(/bytes=(\d+)-/.exec(init.headers.range ?? '')?.[1] ?? 0) : 0
     calls.push(init.headers.range ?? null)
     const limit = cut(calls.length)
-    // The bytes arrive, then the connection drops (or the file ends) at the next read.
     let sent = false
     const body = new ReadableStream({
       pull(controller) {

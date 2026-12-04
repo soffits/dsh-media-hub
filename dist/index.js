@@ -10658,11 +10658,6 @@ function createHostRules(rules = [], io = {}) {
     return [...listed2, ...files.get(rule.hostsFile).patterns];
   }
   return {
-    /**
-     * The first rule naming the host of any of `urls`, or null.
-     * @param {...string} urls
-     * @returns {Promise<Rule | null>}
-     */
     async match(...urls) {
       const hosts = urls.map(hostOf).filter(Boolean);
       for (const rule of rules) {
@@ -10722,10 +10717,6 @@ function createProxies(rules = [], io = {}) {
   }
   return {
     route,
-    /**
-     * Fetch `url` into `file` through its route, following redirects (each hop routed again).
-     * @param {{ page?: string, maxBytes: number, timeoutMs: number }} options
-     */
     async download(url, file, { page = "", maxBytes, timeoutMs }) {
       let target = url;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -11085,7 +11076,6 @@ function createCommandSource(definition, { logger, cwd }) {
     kinds,
     filters: understood,
     available: () => commandExists(command[0]),
-    /** @returns {{ results: object[], next: number | null }} `next` is the offset of the following page when the source offers one. */
     async search(textQuery, { kind = kinds[0]?.id, limit = SEARCH_LIMIT, offset = 0, filters = {} } = {}) {
       if (!kindIds.has(kind)) throw codedError("invalid", `${name2()} has no kind ${kind}`);
       const q = String(textQuery ?? "").trim();
@@ -11094,7 +11084,6 @@ function createCommandSource(definition, { logger, cwd }) {
       const document2 = await query(["search", "--kind", kind, "--limit", String(limit), ...paging, ...filterArgs(filters, understood), "--json", "--", q]);
       return { results: parseSearch(document2, kinds).filter((result) => result.kind === kind), next: nextOffset(document2, offset) };
     },
-    /** What the site itself puts forward for a kind that declares `trending`: lists of works, in the site's order. */
     async trending(kind, { limit = TRENDING_LIMIT } = {}) {
       if (!kinds.some((entry) => entry.id === kind && entry.trending === true)) throw codedError("invalid", `${name2()} has no trending list for ${kind}`);
       return parseTrending(await query(["trending", "--kind", kind, "--limit", String(limit), "--json"]), kinds, kind);
@@ -11103,21 +11092,18 @@ function createCommandSource(definition, { logger, cwd }) {
       if (!ID.test(String(id))) throw codedError("invalid", `not a ${name2()} id`);
       return parseInfo(await query(["info", "--json", "--", String(id)]));
     },
-    /** Fetch a cover image into `file` through the command, which keeps its own network policy. Rejects when the command has no `cover` verb or cannot fetch it. */
     async cover(url, file) {
       if (!WEB_URL.test(String(url))) throw codedError("invalid", "not a cover url");
       const { code, stderr } = await run([...command, "cover", "--output", file, "--", String(url)], { timeoutMs: COVER_TIMEOUT_MS, cwd: await workDir(), env });
       if (code !== 0) throw codedError("source_failed", `${name2()}: ${lastLine(stderr) || `exit ${code}`}`);
     },
     offers,
-    /** The danmaku of episode `number` of a work of a kind that declares `danmaku`: `[{ time, text, likes }]`. */
     async danmaku(id, number, kind) {
       checkId(id);
       if (!offers(kind, "danmaku") || !Number.isInteger(number) || number < 1) throw codedError("invalid", `${name2()} has no danmaku for this`);
       const lines = (await answer(["danmaku", "--episodes", String(number), "--json", "--", String(id)])).split("\n").map(parseLine).filter((line) => line !== null);
       return parseDanmaku(lines, number);
     },
-    /** A page of the comments on a work of a kind that declares `comments`; `cursor` continues where an earlier page's `next` left off. */
     async comments(id, kind, { cursor = "", limit = COMMENTS_PAGE } = {}) {
       checkId(id);
       if (!offers(kind, "comments")) throw codedError("invalid", `${name2()} has no comments for this`);
@@ -11169,10 +11155,6 @@ function createCommandSource(definition, { logger, cwd }) {
       if (code === 0 && result === null) throw codedError("source_failed", `${name2()}: the download ended without a result`);
       return { failed };
     },
-    /**
-     * Download one work of a book kind as one file in `format` into `dir`.
-     * @returns {Promise<{ name: string, bytes: number, sha256: string }>} the file, checked against what the command reported
-     */
     async downloadFile({ id, format, dir, signal }) {
       if (!ID.test(String(id))) throw codedError("invalid", `not a ${name2()} id`);
       if (!FORMAT.test(String(format))) throw codedError("invalid", `not a format: ${format}`);
@@ -11383,19 +11365,11 @@ var accountView = (account) => account === null ? null : { name: account.name ||
 function createCookies(rules = [], io = {}) {
   const hostRules = createHostRules(rules, io);
   return {
-    /**
-     * The account for reading `url` on behalf of `person` (a sign-in id, '' for nobody known), or null.
-     * @returns {Promise<{ person: string, name: string, file: string, userAgent: string, share: boolean } | null>}
-     */
     async account(url, person = "") {
       const rule = await hostRules.match(url);
       const accounts = (rule?.accounts ?? []).map((entry) => ({ person: "", name: "", userAgent: "", share: false, ...entry }));
       return (person !== "" ? accounts.find((entry) => entry.person === person) : void 0) ?? accounts.find((entry) => entry.person === "") ?? accounts.find((entry) => entry.share) ?? null;
     },
-    /**
-     * yt-dlp's arguments for an account, with a private copy of its cookies in `dir`; `done` deletes the copy.
-     * @returns {Promise<{ args: string[], done: () => Promise<void> }>}
-     */
     async use(account, dir) {
       if (account === null) return { args: [], done: async () => {
       } };
@@ -11646,10 +11620,6 @@ function createStreams({ cacheDir, tools, need, ready, lost, logger, convert }) 
     }
   }
   return {
-    /**
-     * An episode's files while its download goes on (a source's `onPartial`).
-     * @param {{ files: string[], subtitles: { path: string, label: string }[], growing: Promise<unknown> }} partial
-     */
     offer(show, number, partial) {
       const key = streamKey(show, number);
       episodes.get(key)?.controller?.abort("replaced");
@@ -11854,7 +11824,6 @@ function createProgress(parts, report) {
   };
   emit();
   return {
-    /** Feed every progress line of every part's run. */
     event(event) {
       const part = event?.event === "progress" ? state.get(String(event.format)) : void 0;
       if (part === void 0) return;
@@ -11863,7 +11832,6 @@ function createProgress(parts, report) {
       part.speed = positive(event.speed) ?? 0;
       emit();
     },
-    /** A part's file is complete: its size is what it fetched. */
     finished(format) {
       const part = state.get(String(format));
       if (part === void 0) return;
@@ -12073,7 +12041,6 @@ function createLinkSource({ ytDlp, ffmpeg = "ffmpeg", proxies, cookies, maxHeigh
     kinds: [{ id: "video", label: "", media: "video" }],
     filters: [],
     available: () => commandExists(ytDlp),
-    /** The work at an address, read with the account `person` would use (so its qualities are what that account gets). */
     async info(url, { person = "" } = {}) {
       const { data, account } = await lookUp(String(url), ["--flat-playlist"], { person, timeoutMs: INFO_TIMEOUT_MS });
       const document2 = infoDocument(data, String(url), maxHeight);
@@ -12081,16 +12048,9 @@ function createLinkSource({ ytDlp, ffmpeg = "ffmpeg", proxies, cookies, maxHeigh
       if (document2.episodes.length === 0) throw codedError("empty", "there is no video at this address", { reason: "not_found" });
       return { ...parseInfo(document2), qualities: document2.qualities, account: accountView(account) };
     },
-    /** The thumbnail, through the route of its own host or its page's. */
     async cover(url, file, { page = "" } = {}) {
       await proxies.download(url, file, { page, maxBytes: 2e6, timeoutMs: COVER_TIMEOUT_MS2 });
     },
-    /**
-     * Episodes `from`..`to` into `dir`, one file each, named by number, with the captions chosen for the viewer's
-     * `language` beside them; episodes already there are skipped. Each episode is looked up once, then its formats
-     * (a video and an audio file) are fetched side by side, so `onPartial` can hand over files that play while they
-     * grow, and `onProgress` tells the episode's progress as a whole.
-     */
     async download({ id, dir, from: from2 = 1, to = from2, quality = AUTO, person = "", language = "", signal, onEpisode, onStart, onProgress, onPartial }) {
       await mkdir5(dir, { recursive: true });
       const url = String(id);
@@ -12810,14 +12770,6 @@ function createDownloads({ stateDir, sources, have, hasSpace = async () => true,
       for (const job of data.jobs ?? []) if (Array.isArray(job.want)) jobs.set(job.dir, { ...job, status: job.status === "running" ? "queued" : job.status });
       pump();
     },
-    /**
-     * Say which episodes of a show to have on disk, in the order to fetch
-     * them (replacing any earlier list). A job that failed stays failed
-     * unless `retry` is set: someone asked for an episode again.
-     * @param {{ source: string, item: { id: string, title: string, kind: string, episodes: number | null, how?: object }, dir: string }} show - `how` as `howOf` gives it
-     * @param {number[]} want
-     * @param {{ priority?: boolean, retry?: boolean }} [options] - priority: a room is open on this show
-     */
     async want({ source, item, dir }, want, { priority = false, retry = false } = {}) {
       let job = jobs.get(dir);
       if (job === void 0) {
@@ -12846,14 +12798,12 @@ function createDownloads({ stateDir, sources, have, hasSpace = async () => true,
       pump();
       return job;
     },
-    /** What is happening to a show folder, or null when nothing is. */
     state(dir) {
       const job = jobs.get(dir);
       if (job === void 0) return null;
       return { status: job.status, active: ACTIVE.has(job.status), total: job.episodes, error: job.error, reason: job.reason ?? null, failed: job.failed.length, source: job.source, wanted: job.want.length };
     },
     job: (dir) => jobs.get(dir),
-    /** Start a failed job again. */
     retry(dir) {
       const job = jobs.get(dir);
       if (job === void 0) return null;
@@ -12866,11 +12816,6 @@ function createDownloads({ stateDir, sources, have, hasSpace = async () => true,
       pump();
       return job;
     },
-    /**
-     * Fetch a show's episodes another way from now on (`how`, as `howOf` gives it): a run under way stops and goes
-     * back in the queue, to start again that way. It does not wait for the run to end, so it is safe to call from a
-     * step that the run's own progress waits on (the rolling cache's).
-     */
     switchHow(dir, how) {
       const job = jobs.get(dir);
       if (job === void 0) return;
@@ -12878,7 +12823,6 @@ function createDownloads({ stateDir, sources, have, hasSpace = async () => true,
       if (running === job) job.controller.abort("yield");
       save();
     },
-    /** Stop and forget a show's download. */
     async cancel(dir) {
       const job = jobs.get(dir);
       if (job === void 0) return;
@@ -12947,12 +12891,10 @@ function createCache({ library, downloads, rooms, window: size, logger }) {
     }
   }
   return {
-    /** Plan one show again: after a room moved, a show was saved, something finished. `retry`: someone asked for an episode, so a failed download is tried again. */
     refresh: (path, options) => serial(async () => {
       await refreshShow(path, options);
       await enforceCap();
     }),
-    /** Plan every show a room has open or that is kept offline (at start). */
     refreshActive: () => serial(async () => {
       for (const path of await library.sourcedShows()) {
         const info = await library.cacheInfo(path);
@@ -12962,10 +12904,6 @@ function createCache({ library, downloads, rooms, window: size, logger }) {
       await enforceCap();
     }),
     enforce: () => serial(enforceCap),
-    /**
-     * Fetch a show in another quality from now on. What was fetched ahead of where people are goes and comes again in the
-     * new quality; the episode someone is on keeps playing as it is, so nobody's picture stops.
-     */
     requality: (path, quality) => serial(async () => {
       library.setQuality(path, quality);
       const info = await library.cacheInfo(path);
@@ -13263,10 +13201,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
       await rm6(join12(dir, "tmp"), { recursive: true, force: true });
       await this.sweep();
     },
-    /**
-     * A folder under files/ that no record names and that is newer than the saved shelves is a fetch a crash cut off
-     * before its save: deleted. An older one stays: its record was lost with a damaged shelves file, set aside to restore.
-     */
     async sweep() {
       const savedAt = await stat8(stateFile).then((info) => info.mtimeMs, () => null);
       if (savedAt === null) return;
@@ -13276,10 +13210,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
         if (await stat8(folder).then((info) => info.mtimeMs > savedAt, () => false)) await rm6(folder, { recursive: true, force: true });
       }
     },
-    /**
-     * Note who a verified person is, so their shelf can be found by name; saved only when it changed.
-     * @param {{ key: string, id: string, name: string, verified: boolean }} person - from `personOf`
-     */
     async seen(person) {
       if (!person.verified) return;
       const known2 = state.people[person.key];
@@ -13287,11 +13217,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
       state.people[person.key] = { id: person.id, name: person.name };
       await save();
     },
-    /**
-     * The shelf key of a named person: their sign-in id, or the name they sign in with (any case), as seen on
-     * their own requests. Without anyone seen and no one's shelf but the owner's, the single owner's shelf; an empty
-     * name is the only person seen.
-     */
     shelfOf(name2 = "") {
       const people = Object.entries(state.people);
       const known2 = people.map(([, person]) => person.name ? `${person.name} (${person.id})` : person.id).join(", ");
@@ -13318,11 +13243,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
         convert: await converter.available()
       };
     },
-    /**
-     * Put a work on a person's shelf in `format` and fetch it unless the file is already here.
-     * @param {string} person
-     * @param {{ source: string, id: string, format: string, title?: string, author?: string, by?: string }} input
-     */
     async add(person, { source: sourceId, id, format, title = "", author = "", by = "" }) {
       const source = sources.get(sourceId);
       if (source === void 0 || typeof source.downloadFile !== "function") throw codedError("not_found", `no source ${sourceId}`);
@@ -13342,7 +13262,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
       await save();
       return describe(entry);
     },
-    /** Fetch an entry's file again (it failed, or was removed to save space). */
     async retry(person, entryId) {
       const entry = shelf(person).find((one) => one.entry === entryId);
       if (entry === void 0) throw codedError("not_found", "not on this shelf");
@@ -13365,7 +13284,6 @@ function createBooks({ dir, sources, capBytes = 0, converter, covers, logger, ch
       await save();
       return { removed: entryId };
     },
-    /** The file behind a person's entry, when it is ready. */
     async file(person, entryId) {
       if (!ENTRY.test(String(entryId))) return null;
       const entry = shelf(person).find((one) => one.entry === entryId);
@@ -13496,21 +13414,15 @@ function createCovers({ dir, capBytes = 5e7, maxFileBytes = 2e6, concurrency = 3
     }
   }
   return {
-    /** The route of a picture a source names by `url` (`page`: the work's own address, for the route a fetch takes); the URL itself stays here. */
     ofSource(sourceId, url, page = null) {
       if (typeof url !== "string" || url === "") return null;
       return remember(coverKey(sourceId, url), { by: "source", sourceId, url, page: page ?? "" });
     },
-    /** The route of a still of the media file `file`, `at` seconds in; a changed file gets a new one. */
     async ofFrame(file, at = 3) {
       const info = await stat9(file).catch(() => null);
       if (info === null || !info.isFile()) return null;
       return remember(keyOf2("frame", file, info.size, info.mtimeMs, at), { by: "frame", file, at });
     },
-    /**
-     * The cached picture for a key (making it first when needed), or null.
-     * @returns {Promise<{ file: string, type: string } | null>}
-     */
     async file(key) {
       if (!KEY.test(key)) return null;
       const file = join13(dir, `${key}.img`);
@@ -13543,13 +13455,11 @@ function createCovers({ dir, capBytes = 5e7, maxFileBytes = 2e6, concurrency = 3
       }
       return cached();
     },
-    /** Replace a work's cover URL (and those of its related works) with a route. */
     decorate(sourceId, work) {
       const covered = { ...work, cover: this.ofSource(sourceId, work.cover, work.url) };
       if (Array.isArray(work.related)) covered.related = work.related.map((other) => this.decorate(sourceId, other));
       return covered;
     },
-    /** Wait for the pictures being made, so nothing writes into the state folder after shutdown. */
     settle: () => Promise.allSettled([...inFlight.values()])
   };
 }
@@ -13561,13 +13471,9 @@ import { dirname as dirname7, isAbsolute as isAbsolute3, join as join14, resolve
 
 // src/sync.js
 var DRIFT = Object.freeze({
-  /** Below this the players count as together. */
   ignore: 0.3,
-  /** Above this a player jumps instead of catching up by rate. */
   seek: 2,
-  /** A player already catching up by rate keeps at it until this close. */
   settle: 0.1,
-  /** Rate change while catching up, as a fraction of the room's rate. */
   nudge: 0.05
 });
 function expectedPosition(state, serverNow) {
@@ -13811,7 +13717,6 @@ function createRoomService(options) {
     ready: (show, number, prepared) => {
       for (const room of waitingOn(show, number)) setItem(room.id, number, { status: "ready", progress: null, error: null, streamed: true, ...prepared });
     },
-    // The copy stopped before it was complete: the episode waits for its file (and is prepared from it), or for a room to want it again.
     lost: (show, number) => {
       for (const room of [...rooms.values()]) {
         const item = room.showPath === show ? room.items.find((entry) => entry.slot === number && entry.streamed) : void 0;
@@ -14169,10 +14074,6 @@ function createRoomService(options) {
   }
   return {
     load,
-    /**
-     * Create a room on a local file or folder of episodes.
-     * @param {{ path: string, title?: string, by?: string, fromPanel?: boolean, together?: boolean, start?: { index: number, position: number } | null }} input - `together`: open to others from the start; else one person watches until they share it
-     */
     async createRoom(input) {
       if (!delivery.available) throw codedError("unsupported", delivery.reason);
       const items = await localItems(input.path, input.fromPanel === true);
@@ -14191,7 +14092,6 @@ function createRoomService(options) {
       if (room.showPath !== void 0) options.focus?.(room.showPath, { retry: true });
       return { room: summary(rooms.get(id)) };
     },
-    /** Resolves once an item is no longer preparing, or after `timeoutMs`. */
     waitReady(roomId, index, timeoutMs) {
       const item = rooms.get(roomId)?.items[index];
       if (item === void 0 || item.status !== "preparing") return Promise.resolve();
@@ -14213,7 +14113,6 @@ function createRoomService(options) {
       const occupied = (room) => present(room.id).size > 0;
       return [...rooms.values()].sort((a, b) => Number(occupied(b)) - Number(occupied(a)) || (b.touchedAt ?? b.createdAt) - (a.touchedAt ?? a.createdAt)).map(summary);
     },
-    /** Open a room someone watches alone to others, as it is: same episode, same position. */
     watchTogether(id) {
       const room = rooms.get(id);
       if (room === void 0) throw codedError("not_found", "no such room");
@@ -14225,22 +14124,18 @@ function createRoomService(options) {
       return { closed: id };
     },
     sweep,
-    /** Tell the viewers of rooms on a show its new watch progress. */
     refreshShow(path) {
       for (const room of rooms.values()) if (room.showPath === path) broadcast(room.id);
     },
-    /** Whether an open room plays anything from `path` (a show folder or file). */
     usesPath(path) {
       const target = resolve5(path);
       return [...rooms.values()].some((room) => room.showPath === target || room.items.some((item) => typeof item.sourcePath === "string" && (item.sourcePath === target || item.sourcePath.startsWith(`${target}/`))));
     },
-    /** The episode numbers rooms on a show are on, one per room; empty when no room has it open. */
     focusesOf(path) {
       const target = resolve5(path);
       return [...rooms.values()].filter((room) => room.showPath === target).map((room) => room.items[room.index]?.slot).filter((n) => n !== void 0);
     },
     syncShow,
-    /** Episodes someone waits on that could not be fetched: show them as failed (with the reason, when known), so a click on one tries again. */
     failWaiting(path, message, reason = null) {
       const target = resolve5(path);
       for (const room of [...rooms.values()]) {
@@ -14249,11 +14144,6 @@ function createRoomService(options) {
         if (items.some((item, n) => item !== room.items[n])) commit(updateItems(rooms.get(room.id), items));
       }
     },
-    /**
-     * How far the download of episode `number` of a show is, told to the viewers of the rooms waiting on it
-     * (a source reports it about once a second).
-     * @param {{ fraction: number | null, done: number, total: number | null, speed: number | null, eta: number | null }} progress
-     */
     downloadProgress(path, number, progress2) {
       const target = resolve5(path);
       for (const room of [...rooms.values()]) {
@@ -14263,14 +14153,8 @@ function createRoomService(options) {
         setItem(room.id, number, { progress: { step: "download", ...progress2 } });
       }
     },
-    /**
-     * Episode `number` of a show while a source still fetches it, as files that play while they grow
-     * (`growing` settles when they are complete): rooms waiting on it play it once enough is there.
-     */
     streamEpisode: (path, number, partial) => streams.offer(resolve5(path), number, partial),
-    /** The episode number of a room's item in its show (undefined for a room on plain files). */
     slotOf: (roomId, index) => rooms.get(roomId)?.items[index]?.slot,
-    /** The prepared file of a ready local item. */
     mediaFile(roomId, index) {
       const item = rooms.get(roomId)?.items[index];
       return item?.status === "ready" ? { file: item.file, kind: item.kind } : void 0;
@@ -14281,7 +14165,6 @@ function createRoomService(options) {
     },
     attach,
     linkFor,
-    /** Remove prepared media no open room uses, older than `days`. */
     pruneCache: (days) => pruneCache(cacheDir, [...rooms.values()].flatMap((room) => room.items.map((item) => item.file)), days, now()),
     async dispose() {
       disposed = true;
@@ -14712,7 +14595,6 @@ function createLibrary(options) {
       deletesAt: deletesAt(path),
       resume: resume2,
       finished,
-      // Written from outside (src/presence.js); the recap only once the viewers are past what it covers.
       recap: safeRecap(entry.recap ?? null, resume2 ? resume2.index : finished),
       steps: entry.steps ?? null,
       stepsStarted: entry.stepsStarted ?? {},
@@ -14724,19 +14606,16 @@ function createLibrary(options) {
   }
   return {
     load,
-    /** Resolves once the notes written so far are on disk. */
     flush: () => saver.settled(),
     showPath,
     showOf,
     resumeFrom: async (path) => resumeFrom(path, slotsOf(record(path), await episodeFiles(path) ?? [])),
     watchOf,
     watchOfItem,
-    /** Called with a show's path whenever its watch progress changes. */
     onChange(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** Every show, newest first, with totals and the free space of the download folder's disk. */
     async list() {
       const paths = [];
       for (const root of roots) {
@@ -14765,10 +14644,6 @@ function createLibrary(options) {
         watch: watchOfItem(target, { slot: isSourced(record(target)) ? slot.n : void 0, sourcePath: slot.file ? join15(target, slot.file.name) : null })
       }));
     },
-    /**
-     * The episodes of a sourced show for a room: one per number, with the file and the subtitles beside it when it is on disk. Null for a show without a source.
-     * @returns {Promise<{ n: number, title: string | null, path: string | null, subtitles: { path: string, label: string }[] }[] | null>}
-     */
     async directory(path) {
       const target = showPath(path);
       if (target === null || !isSourced(record(target))) return null;
@@ -14780,19 +14655,15 @@ function createLibrary(options) {
         subtitles: slot.file ? matchSubtitles(slot.file.name, names).map((sub) => ({ path: join15(target, sub.name), label: sub.label })) : []
       }));
     },
-    /** Paths of the shows that came from a source. */
     async sourcedShows() {
       return sourcedPaths();
     },
-    /** Forget that these episodes were deleted by hand. */
     async unskip(path, numbers) {
       update(path, { skip: (record(path).skip ?? []).filter((n) => !numbers.includes(n)) });
     },
-    /** The episode numbers on disk in a show folder. */
     async cachedNumbers(path) {
       return numbersOf((await episodeFiles(path) ?? []).map((file) => file.name));
     },
-    /** What the rolling cache needs to know about a show, or null for a show without a source. */
     async cacheInfo(path) {
       const target = showPath(path);
       if (target === null || !isSourced(record(target))) return null;
@@ -14809,7 +14680,6 @@ function createLibrary(options) {
         focus: focusOf(target, slots)
       };
     },
-    /** Every cached episode of the shows the cap counts (sourced, not pinned), with its bytes (the prepared copy included) and when it was last watched or fetched. */
     async cacheEntries() {
       const out = [];
       for (const path of sourcedPaths()) {
@@ -14824,7 +14694,6 @@ function createLibrary(options) {
       }
       return out;
     },
-    /** Delete cached episodes of a sourced show (watched, or pushed out by the cap); the show and what the viewers did stay. */
     async dropEpisodes(path, numbers, { reason }) {
       const target = requireShow(path);
       const gone = [];
@@ -14837,7 +14706,6 @@ function createLibrary(options) {
       if (gone.length > 0) note("library.cacheDropped", target, { episodes: gone, reason });
       return gone;
     },
-    /** Keep a show's every episode on disk (or go back to the rolling cache). */
     async pin(path, pinned, { by = null } = {}) {
       const target = requireShow(path);
       if (!isSourced(record(target))) throw codedError("invalid", "only a show from a source can be kept offline");
@@ -14845,22 +14713,17 @@ function createLibrary(options) {
       note(pinned ? "library.pinned" : "library.unpinned", target, { by });
       return { path: target, pinned };
     },
-    /** Followed shows with when they were last checked and are next due. */
     follows: () => Object.entries(meta).filter(([, entry]) => entry.follow && isSourced(entry)).map(([path, entry]) => ({ path, follow: entry.follow, source: entry.source, group: entry.group ?? null })),
-    /** Follow a show, or stop (null). `follow` is `{ since, seen, checkedAt, nextAt }`. */
     setFollow(path, follow2) {
       update(path, { follow: follow2 });
       changed(path);
     },
-    /** What a check found: a new season (on the new show) or more episodes (on this one); cleared when someone looks. */
     mark: (path, patch) => update(path, patch),
-    /** Keep what the outside writes about a show (src/presence.js parseAnnotation); new steps start unpressed. */
     annotate(path, annotation) {
       const target = requireShow(path);
       update(target, { ...annotation, ...annotation.steps !== void 0 ? { stepsStarted: {} } : {} });
       return target;
     },
-    /** A suggested step was started; returns false for a step the show doesn't have. */
     stepStarted(path, id) {
       const target = requireShow(path);
       const entry = record(target);
@@ -14869,31 +14732,25 @@ function createLibrary(options) {
       return true;
     },
     dismiss: (path) => update(requireShow(path), { newSeason: null, newEpisodes: null }),
-    /** More episodes in a show's work than it had: its total grows, the rolling cache takes it from there. */
     setEpisodes(path, episodes) {
       const entry = record(path);
       update(path, { source: { ...entry.source, episodes } });
       changed(path);
     },
-    /** Fetch a sourced show's episodes in another quality (src/quality.js) from now on. */
     setQuality(path, quality) {
       const target = requireShow(path);
       const entry = record(target);
       if (!isSourced(entry)) throw codedError("invalid", "this show has no source to fetch from");
       update(target, { source: { ...entry.source, quality } });
     },
-    /** The saved (offline fallback) copy of a show's work, or null. */
     workOf: (path) => record(path).work ?? null,
-    /** Which source and work id a show came from (`{ source, id, ... }`), or null. */
     workSource: (path) => path === null || path === void 0 ? null : record(path).source ?? null,
-    /** The saved copy of a work, refreshed from its source: an offline fallback only, and no change of the show. */
     keepWork(path, work) {
       if (meta[path]) update(path, { work });
     },
     setWork(path, work) {
       update(path, { work });
     },
-    /** Note a show coming from a source, before its files arrive. */
     async adopt(path, source, { pinned = false } = {}) {
       await mkdir10(path, { recursive: true });
       update(path, { source, addedAt: record(path).addedAt ?? now(), ...pinned ? { pinned: true } : {} });
@@ -14940,14 +14797,12 @@ function createLibrary(options) {
       note("library.renamed", next, { from: basename5(target), by });
       return { path: next };
     },
-    /** Keep a show: no countdown; it stays until someone deletes it. */
     async keep(path, { by = null } = {}) {
       const target = requireShow(path);
       update(target, { keep: true });
       note("library.kept", target, { by });
       return { path: target, keep: true, deletesAt: null };
     },
-    /** Start the countdown now (or restart it): deleted `autoDeleteDays` from now unless kept. */
     async countdown(path, { by = null } = {}) {
       const target = requireShow(path);
       if (!(options.autoDeleteDays > 0)) throw codedError("invalid", "automatic deleting is off");
@@ -14957,7 +14812,6 @@ function createLibrary(options) {
       note(restart ? "library.countdownRestarted" : "library.countdownStarted", target, { by, deletesAt: new Date(deletesAt(target)).toISOString() });
       return { path: target, keep: false, deletesAt: deletesAt(target) };
     },
-    /** Where the viewers are in an episode; called as they watch. */
     async noteProgress(episodePath, position, duration, viewers = []) {
       const show = showOf(episodePath);
       if (show === null || !(position >= 0)) return;
@@ -14973,7 +14827,6 @@ function createLibrary(options) {
       if (isNearEnd(position, duration)) await this.noteFinished(episodePath);
       else changed(show);
     },
-    /** An episode was watched to its end; the show may now count as watched. */
     async noteFinished(episodePath) {
       const show = showOf(episodePath);
       if (show === null) return;
@@ -14992,7 +14845,6 @@ function createLibrary(options) {
       if (newFinish && !entry.keep && autoDeletes(show)) note("library.countdownStarted", show, { by: null, reason: "watched to the end", deletesAt: new Date(deletesAt(show)).toISOString() });
       changed(show);
     },
-    /** Delete watched shows whose time has come, unless kept, open in a room or downloading. */
     async sweep() {
       for (const path of Object.keys(meta)) {
         const due = deletesAt(path);
@@ -15050,19 +14902,12 @@ function createRemarks({ source, logger, now = Date.now, danmakuMaxAgeMs = DAY_M
     return found !== void 0 && typeof found.offers === "function" && found.offers(work.kind, verb) ? found : null;
   }
   return {
-    /** Which of the verbs a show's source offers for its work: `{ danmaku, comments }`. */
     offered: (work) => ({ danmaku: offering(work, "danmaku") !== null, comments: offering(work, "comments") !== null }),
-    /**
-     * The danmaku of episode `number` of a show: `{ items: [{ time, text, likes }], at }`.
-     * @param {string} show - the show's folder
-     * @param {{ source: string, id: string, kind: string }} work - where the show came from (its notes' `source`)
-     */
     async danmaku(show, work, number) {
       const found = offering(work, "danmaku");
       if (found === null) return { items: [], at: null };
       return copyOf(join16(show, REMARKS_DIR, "danmaku", `${number}.json`), danmakuMaxAgeMs, async () => ({ items: await found.danmaku(work.id, number, work.kind) }));
     },
-    /** The comments on a show's work: the kept first page, or with `cursor` the page after it from the source. */
     async comments(show, work, cursor = "") {
       const found = offering(work, "comments");
       if (found === null) return { total: 0, items: [], next: null, at: null };
@@ -15132,7 +14977,6 @@ function createFollows({ library, source, refreshed, addSeason, record, notify, 
   return {
     check,
     sweep,
-    /** Someone opened a followed show: look once more unless it was looked at lately. */
     opened(path) {
       const entry = library.follows().find((item) => item.path === path);
       if (entry && now() - (entry.follow.checkedAt ?? 0) > OPEN_RECHECK_MS) check(path).catch(() => {
@@ -15187,23 +15031,16 @@ function createExtras({ points, night, locales, now = Date.now }) {
     };
   }
   return {
-    /** Whether any extra can cost points now: the points plugin is installed and has a ledger. */
     get enabled() {
       return points()?.enabled === true;
     },
-    /** Which extras an action needs now: `isNew` for a new series, `starts` when it starts watching. */
     wants({ isNew = false, starts = false }) {
       if (!this.enabled) return [];
       return [...isNew ? [EXTRAS.newSeries] : [], ...starts && inNight(night, new Date(now())) ? [EXTRAS.bingeNight] : []];
     },
-    /** A purchase's source, the same on a retry: one per series, one binge ticket per night. */
     sourceOf(extra2, subject) {
       return extra2 === EXTRAS.bingeNight ? `media:binge:${nightOf(night, new Date(now()))}` : `media:series:${subject}`;
     },
-    /**
-     * The tickets `person` holds for every extra in `wants`, asked of the points plugin. Throws its `points` error
-     * (402, `points: { item, source }`) for the first one missing; the page offers it and asks again.
-     */
     async pay(person, wants, { subject = "" } = {}) {
       const service = points();
       if (service === void 0 || wants.length === 0) return [];
@@ -15214,7 +15051,6 @@ function createExtras({ points, night, locales, now = Date.now }) {
       }
       return tickets;
     },
-    /** Record each ticket's use for the action that went through: a series once, a binge ticket per room opened. */
     async use(person, tickets, { room, subject = "" }) {
       const service = points();
       if (service === void 0) return;
@@ -15262,22 +15098,12 @@ function createCopies({ file, changed, logger, maxAgeMs = DAY_MS4, retryMs = HOU
     });
   }
   return {
-    /**
-     * Like `get`, but a missing copy is waited for (the first ask), for what another copy is made from; an old one still answers at once.
-     * @param {string} key
-     * @param {() => Promise<unknown>} produce
-     */
     async ensure(key, produce) {
       const first = await this.get(key, produce);
       if (first.value !== null || !flying.has(key)) return first;
       await flying.get(key);
       return this.get(key, produce);
     },
-    /**
-     * @param {string} key
-     * @param {() => Promise<unknown>} produce - the outside answer, asked only when the copy is missing or old
-     * @returns {Promise<{ at: number | null, value: unknown, loading: boolean }>} `loading`: no copy yet and one is on its way; `failed`: no copy and the last ask failed
-     */
     async get(key, produce) {
       await loaded;
       const copy = copies.get(key);
@@ -15304,9 +15130,6 @@ function createDiscover({ copies, sources, covers, recommender }) {
   }
   const withCovers = (one, work) => ({ ...covers.decorate(one.id, work), source: one.id });
   return {
-    /**
-     * @returns {Promise<{ trending: { source: string, at: number, lists: object[] }[], loading: boolean }>} `loading`: some source has no copy yet
-     */
     async trending(sourceId, kind) {
       const wanted = (await sourcesFor(sourceId, kind, (entry) => entry.trending === true)).filter((one) => typeof one.trending === "function" && one.kinds.some((entry) => entry.id === kind && entry.trending === true));
       const copy = await Promise.all(wanted.map((one) => copies.get(`trending|${one.id}|${kind}`, () => one.trending(kind))));
@@ -15319,11 +15142,6 @@ function createDiscover({ copies, sources, covers, recommender }) {
         loading: copy.some((entry) => entry.loading)
       };
     },
-    /**
-     * A person's picks (the Watching tab). The recommender is given what every source's trending copy holds, so one
-     * run a day serves all categories and asks the sources nothing more.
-     * @returns {Promise<{ picks: object[], loading: boolean }>}
-     */
     async picks(person, { language = "" } = {}) {
       if (recommender.command.length === 0) return { picks: [], loading: false };
       const copy = await copies.get(`picks|${person.key}|${language}`, async () => {
@@ -15546,11 +15364,6 @@ ${work.id}`).digest("hex").slice(0, 8);
       });
       follows.start();
     },
-    // ---------------------------------------------------------- rooms
-    /**
-     * Open a room. A library show continues where its viewers stopped unless
-     * `start` says otherwise.
-     */
     async createRoom(input) {
       const person = typeof input.person === "string" ? input.person : "";
       const tickets = await points.pay(person, points.wants({ starts: true }));
@@ -15570,7 +15383,6 @@ ${work.id}`).digest("hex").slice(0, 8);
     watchTogether: (id) => rooms.watchTogether(id),
     waitReady: (...args) => rooms.waitReady(...args),
     room: (id) => rooms.room(id),
-    /** Open rooms with a preview of what plays: the show's cover and a frame of the episode now on. */
     async listRooms() {
       return Promise.all(rooms.listRooms().map(async ({ file, ...room }) => {
         const show = room.show === null ? null : withCovers({ source: library.workSource(room.show), work: library.workOf(room.show) });
@@ -15584,8 +15396,6 @@ ${work.id}`).digest("hex").slice(0, 8);
     linkFor: (id) => rooms.linkFor(id),
     sweep: () => rooms.sweep(),
     pruneCache: (days) => rooms.pruneCache(days),
-    // ---------------------------------------------------------- presence (src/presence.js)
-    /** Finished or removed shows this person hasn't said how they found. */
     async pendingRatings(person) {
       const [list, events] = await Promise.all([library.list(), log.read()]);
       return pendingRatings({ shows: list.shows, events, person: person.key, now: now() });
@@ -15597,7 +15407,6 @@ ${work.id}`).digest("hex").slice(0, 8);
     },
     trending: (sourceId, kind) => discover.trending(sourceId, kind),
     picks: (person, narrow) => discover.picks(person, narrow),
-    /** Keep a recap or suggested steps with a show (the tool's annotate). */
     annotate(path, input) {
       const show = library.annotate(path, parseAnnotation(input));
       return { ok: true, show };
@@ -15608,16 +15417,11 @@ ${work.id}`).digest("hex").slice(0, 8);
       await log.append("step.started", { show, title: library.workOf(show)?.title ?? "", step: id, person: person.key, by: person.name });
       return { ok: true };
     },
-    // ---------------------------------------------------------- library
     async library() {
       const list = await library.list();
       for (const show of list.shows) if (show.source?.source) refreshWork(show.path, { source: show.source, work: show.work });
       return { ...list, shows: list.shows.map(withCovers) };
     },
-    /**
-     * The details of the work a room's show came from (or null), the quality its episodes are fetched in, and which of
-     * the work's danmaku and comments its source offers.
-     */
     roomWork(id) {
       const show = roomShow(id);
       const from2 = library.workSource(show);
@@ -15629,7 +15433,6 @@ ${work.id}`).digest("hex").slice(0, 8);
         ...remarks.offered(from2)
       };
     },
-    /** The danmaku of a room's item, from the copy kept with its show; the next episode's is made ready meanwhile. */
     async roomDanmaku(id, index) {
       const show = roomShow(id);
       const from2 = library.workSource(show);
@@ -15639,13 +15442,11 @@ ${work.id}`).digest("hex").slice(0, 8);
       if (number < (from2.episodes ?? 0)) remarks.danmaku(show, from2, number + 1).catch((error) => logger.warn("media hub: danmaku of %s episode %d: %s", show, number + 1, error.message));
       return answer;
     },
-    /** The comments on a room's work: the kept first page, or the page after `cursor`. */
     roomComments(id, cursor = "") {
       const show = roomShow(id);
       const from2 = library.workSource(show);
       return from2 === null ? { total: 0, items: [], next: null, at: null } : remarks.comments(show, from2, cursor);
     },
-    /** Fetch a room's show in one of the qualities its work offers, from the episodes after the one it is on. */
     async roomQuality(id, quality) {
       const show = roomShow(id);
       const offered = show === null ? [] : library.workOf(show)?.qualities ?? [];
@@ -15660,15 +15461,8 @@ ${work.id}`).digest("hex").slice(0, 8);
     keepShow: (path, by) => library.keep(path, { by }),
     countdownShow: (path, by) => library.countdown(path, { by }),
     sweepLibrary: () => library.sweep(),
-    // ---------------------------------------------------------- shelves
-    /** Each person's books (src/books.js); the shelf routes key them by person. */
     books,
-    // ---------------------------------------------------------- sources
     sources: () => describeSources([...sources.values()]),
-    /**
-     * Search one source, or with `ALL_SOURCES` every available source that has `kind`, at once. Each result
-     * carries the source it came from; under all sources a failing source is reported in `failed` and the others still answer.
-     */
     async search(sourceId, query, kind, offset = 0, filters = {}) {
       const ask = async (one) => {
         const { results, next } = await one.search(query, { kind, offset, filters });
@@ -15684,17 +15478,8 @@ ${work.id}`).digest("hex").slice(0, 8);
       if (candidates.length > 0 && failed.length === candidates.length) throw codedError("source_failed", failed.map((entry) => entry.message).join("; "));
       return { results: interleave(answers.map((answer) => answer.status === "fulfilled" ? answer.value.results : [])), next: null, failed };
     },
-    /** A work's details; `person` and `language` say who asks (their account for its site) and in which language (subtitles). */
     info: async (sourceId, id, asking = {}) => ({ ...covers.decorate(sourceId, await source(sourceId).info(id, asking)), source: sourceId }),
     coverFile: (key) => covers.file(key),
-    /**
-     * Put a work from a source into the library. `watch` opens a room on it
-     * at once, for the asker alone unless `together` (its episode shows as preparing until it is fetched); either
-     * way only the rolling cache's window is downloaded, unless `all` keeps
-     * the whole show offline. The show keeps how its episodes are fetched: the `quality` a source offers a choice of (Link),
-     * whose account (`person`, the one asking) and the viewer's `language`, for the captions chosen with each episode.
-     * @param {{ source: string, id: string, watch?: boolean, all?: boolean, quality?: string, by?: string, person?: string, language?: string }} input
-     */
     async fetch({ source: sourceId, id, watch = false, together = false, all = false, quality = "", by = "", person = "", language = "" }) {
       const item = await source(sourceId).info(id, { person, language });
       if (!(item.episodes > 0)) throw codedError("empty", `${item.title || id} has no episodes`);
@@ -15714,10 +15499,6 @@ ${work.id}`).digest("hex").slice(0, 8);
       const count2 = all ? item.episodes : Math.min(item.episodes, options.cache.ahead + 1);
       return { path: dir, title: item.title, episodes: item.episodes, estimate: count2 * (EPISODE_BYTES[item.kind] ?? EPISODE_BYTES.drama), room, download: downloads.state(dir) };
     },
-    /**
-     * Follow a work, or stop following it. A work not in the library is added as an empty show; the host then looks for its
-     * next season (and more episodes) now and then, and adds a new season by itself.
-     */
     async followWork({ source: sourceId, id, follow: follow2 = true }) {
       const found = (await library.list()).shows.find((show) => show.source?.source === sourceId && show.source.id === id);
       if (!follow2) {
@@ -15733,19 +15514,15 @@ ${work.id}`).digest("hex").slice(0, 8);
       library.setFollow(dir, followStart(info));
       return { path: dir, follow: true };
     },
-    /** The checks of followed works, for tests and for the assistant: one show now, or whatever is due. */
     checkFollow: (path) => follows.check(path),
     sweepFollows: () => follows.sweep(),
     followsDue: (at) => dueFollows(library.follows(), at),
-    /** Someone has seen what a check found for a show: its new season or new episodes. */
     dismissNews: (path) => library.dismiss(path),
-    /** Keep a show's every episode on disk, or go back to the rolling cache. */
     async pinShow(path, pinned, by) {
       const answer = await library.pin(path, pinned, { by });
       await cache.refresh(answer.path, { retry: true });
       return answer;
     },
-    /** Start a show's download again after it failed. */
     async retryDownload(path) {
       const show = library.showPath(path);
       if (show === null || downloads.job(show) === void 0) throw codedError("not_found", "no download for this show");
@@ -15758,15 +15535,12 @@ ${work.id}`).digest("hex").slice(0, 8);
       if (show !== null) await downloads.cancel(show);
       return { cancelled: resolve7(path) };
     },
-    /** A download someone waits on to watch: its state and, once open, its room. */
     download: (path) => {
       const show = library.showPath(path);
       return show === null ? null : downloads.state(show);
     },
-    // ---------------------------------------------------------- watch log
     history: (opts) => log.history(opts),
     logFile: log.file,
-    /** Be told (with the kinds of what changed: `library`, `rooms`, `shelf`) when something a page shows changes; returns a way to stop. */
     listenChanges: (listener) => changes.listen(listener),
     async dispose() {
       changes.close();

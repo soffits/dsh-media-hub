@@ -1,7 +1,3 @@
-/**
- * Open rooms: who is in each, which episode, and joining, copying the
- * link or closing it from the list.
- */
 import { AvatarStack } from './avatars.js'
 import { Picture } from './details.js'
 import { Btn, Confirm, Icon, K, P, api, copyText, fill, h, React, roomLink, time } from './ui.js'
@@ -55,7 +51,6 @@ function RoomRow({ t, room, onOpen, onChanged }) {
         h(Btn, { onClick: () => onOpen(room.id) }, t('rooms.join'))))
 }
 
-/** The shared rooms; nothing while there are none (the Continue card says what can be started). */
 export function RoomsSection({ t, rooms, onOpen, onChanged }) {
   if (rooms === undefined || rooms.length === 0) return null
   return h('section', { className: 'vsync-section', 'aria-labelledby': 'vsync-rooms' },

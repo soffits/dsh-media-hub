@@ -6,12 +6,10 @@ const items = [{ title: 'Episode 1', status: 'ready' }, { title: 'Episode 2', st
 const both = new Map([['a', 'Alice'], ['b', 'Bob']])
 const alone = new Map([['a', 'Alice']])
 const by = (now, clientId = 'a', name = 'Alice', present = both) => ({ by: name, clientId, now, present })
-/** Everyone present reports ready for the open gate. */
 function allReady(room, now, present = both) {
   for (const clientId of present.keys()) room = applyOp(room, { op: 'ready', gate: room.gate.id }, by(now, clientId, present.get(clientId), present)).room
   return room
 }
-/** A room whose opening gate has passed. */
 const fresh = () => allReady(createRoom({ id: 'r', title: 'T', source: 'local', items, createdBy: 'A', now: 0 }), 0)
 const lead = START_LEAD.min
 
@@ -94,8 +92,6 @@ test('every change bumps seq; announced changes carry who and what', () => {
   assert.equal(b.room.last.op, 'play')
 })
 
-// ---------------------------------------------------------------- the ready gate
-
 test('a new room waits for everyone; nobody starts before the last viewer is ready, then all start together after the lead', () => {
   let room = createRoom({ id: 'r', title: 'T', source: 'local', items, createdBy: 'A', now: 0 })
   assert.equal(room.gate.reason, 'load')
@@ -108,7 +104,6 @@ test('a new room waits for everyone; nobody starts before the last viewer is rea
   room = applyOp(room, { op: 'ready', gate: room.gate.id, rtt: 400 }, by(9000, 'b', 'Bob')).room
   assert.equal(room.gate, null)
   assert.equal(clockOf(room).playing, true)
-  // The start lies ahead by the slowest round trip plus a margin, the same instant for everyone.
   assert.equal(room.updatedAt, 9000 + 400 + START_LEAD.extra)
   assert.equal(positionAt(room, 9000 + 400), 0)
   assert.equal(positionAt(room, room.updatedAt + 2000), 2)
@@ -119,7 +114,6 @@ test('a ready report for an old gate, or before the episode is on disk, does not
   const old = room.gates
   room = applyOp(room, { op: 'seek', position: 30 }, by(1000)).room
   assert.equal(applyOp(room, { op: 'ready', gate: old }, by(1100)).changed, false)
-  // An episode still downloading (the rolling cache marks it preparing) is not ready for anyone.
   const preparing = { ...room, items: room.items.map((item, n) => (n === room.index ? { ...item, status: 'preparing' } : item)) }
   assert.equal(applyOp(preparing, { op: 'ready', gate: room.gate.id }, by(1100)).changed, false)
   assert.equal(settle(preparing, new Map(), 1100).changed, false)
@@ -167,7 +161,6 @@ test('after the timeout anyone may start without the viewers still loading, who 
   assert.equal(room.gate, null)
   assert.equal(clockOf(room).playing, true)
   const start = room.updatedAt
-  // Bob catches up by himself; his stalls are ignored during the cooldown.
   assert.equal(applyOp(room, { op: 'stall', position: 1 }, by(start + STALL_REARM_MS, 'b', 'Bob')).changed, false)
   assert.equal(applyOp(room, { op: 'stall', position: 1 }, by(1000 + SKIP_AFTER_MS + STALL_COOLDOWN_MS, 'b', 'Bob')).changed, true)
 })
@@ -193,7 +186,6 @@ test('a stall pauses everyone where the stalled viewer is, and all resume togeth
   assert.equal(room.gate.by, 'b')
   assert.equal(clockOf(room).playing, false)
   assert.equal(positionAt(room, 25_000), 19.5)
-  // Alice is counted ready (she has it buffered); only Bob is waited for.
   assert.deepEqual(room.gate.ready, ['a'])
   room = applyOp(room, { op: 'ready', gate: room.gate.id }, by(26_000, 'b', 'Bob')).room
   assert.equal(room.gate, null)
@@ -251,15 +243,12 @@ test('the switch to the next episode is scheduled for the end of this one once e
   const due = advanceOf(room, present.keys())
   assert.deepEqual(due.to, 1)
   assert.equal(due.at, room.updatedAt + 100_000, 'at the end of the episode on the room clock')
-  // A viewer joining who is not ready cancels it; so does a pause.
   assert.equal(advanceOf(room, [...present.keys(), 'c']), null)
   const paused = applyOp(room, { op: 'pause', position: 10 }, { by: 'a', clientId: 'a', now: 60, present }).room
   assert.equal(advanceOf(paused, present.keys()), null)
-  // The viewers' own "ended" reports are left to the scheduled switch.
   assert.equal(applyOp(room, { op: 'ended', from: 0 }, { by: 'a', clientId: 'a', now: due.at, present }).changed, false)
   const next = advance(room, due.to, due.at)
   assert.deepEqual([next.index, next.position, next.updatedAt, next.gate, next.playing, next.nextReady], [1, 0, due.at, null, true, null])
-  // Without it, "ended" still goes through the gate.
   const plain = applyOp(paused, { op: 'ended', from: 0 }, { by: 'a', clientId: 'a', now: 70, present })
   assert.equal(plain.room.gate?.reason, 'load')
 })

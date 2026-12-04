@@ -1,19 +1,10 @@
-/**
- * What the page knows about a work, shown the same wherever a work is shown
- * (a search result, a work opened from another's related list): the full
- * blurb, every field the source gives, and the other seasons and linked
- * works as a plain list. A related work is a row that opens it (onFocus),
- * never a card with details of its own, so details never nest.
- */
 import { hasEpisodes, metaLabel, popularityText } from './format.js'
 import { useKnownWork } from './known.js'
 import { Icon, Spinner, asPerson, base, clock, day, fill, h, plural, query, React } from './ui.js'
 
 const INFO_CONCURRENCY = 3
-/** A saved copy of a work this old says so, quietly. */
 const OLD_COPY_MS = 7 * 86_400_000
 
-/** Fetch work details a few at a time, so a page of results doesn't start ten downloads of metadata at once. */
 function createInfoQueue() {
   const cache = new Map()
   const waiting = []
@@ -28,7 +19,6 @@ function createInfoQueue() {
       }).finally(() => { running -= 1; pump() })
     }
   }
-  /** `language` is the viewer's: a work's subtitles are chosen for it. */
   return (source, id, language = '') => {
     const key = `${source}/${id}/${language}`
     if (!cache.has(key)) cache.set(key, new Promise(resolve => { waiting.push({ key, path: `info?${query({ source, id, language })}`, resolve }); pump() }))
@@ -37,11 +27,6 @@ function createInfoQueue() {
 }
 export const infoOf = createInfoQueue()
 
-/**
- * A picture from the host (`covers/<key>` routes), trying each in order: one
- * that fails to load (it could not be made) gives way to the next, and a
- * placeholder icon shows only when none loads.
- */
 export function Picture({ pictures, className, emptyClassName, icon }) {
   const candidates = pictures.filter(Boolean)
   const [failed, setFailed] = React.useState(0)
@@ -52,14 +37,12 @@ export function Picture({ pictures, className, emptyClassName, icon }) {
   return h('span', { className: emptyClassName }, icon)
 }
 
-/** A work's cover, or a quiet placeholder. */
 export function Cover({ result, small = false }) {
   const size = small ? ' vsync-coverSmall' : ''
   const icon = result.media === 'book' ? Icon.Book : result.kind === 'audio' ? Icon.Audio : Icon.Film
   return h(Picture, { pictures: [result.cover], className: `vsync-cover${size}`, emptyClassName: `vsync-cover vsync-coverEmpty${size}`, icon: h(icon, { size: 22 }) })
 }
 
-/** What to show about a work at a glance: the fields in a row, skipping what is missing. */
 export function glance(t, result) {
   const status = { finished: 'search.finished', ongoing: 'search.ongoing', stopped: 'search.stopped' }[result.status]
   return [
@@ -71,8 +54,6 @@ export function glance(t, result) {
   ].filter(Boolean)
 }
 
-
-/** A related work: a small cover, title, how it relates, score and the glance; pressing it opens that work. */
 function RelatedWork({ t, source, work, onFocus }) {
   const known = useKnownWork(source, work.id)
   return h('li', { className: 'vsync-related' },
@@ -88,7 +69,6 @@ function RelatedWork({ t, source, work, onFocus }) {
       h(Icon.Chevron, { size: 14 })))
 }
 
-/** `info` is the work's details (null while they load); onFocus opens a related work. */
 export function WorkDetails({ t, info, source, onFocus }) {
   if (info === null) return h('p', { className: 'vsync-note', role: 'status' }, h(Spinner), ' ', t('search.relatedLoading'))
   const rows = info.meta ?? []

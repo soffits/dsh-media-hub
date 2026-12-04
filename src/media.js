@@ -1,9 +1,3 @@
-/**
- * The media hub: rooms (src/hub.js), the library (src/shows.js), downloads
- * from sources (src/downloads.js, src/sources/) and the watch log
- * (src/watchlog.js, src/journal.js), wired together. The HTTP routes and
- * the assistant's tool talk only to this.
- */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { statfs, stat } from 'node:fs/promises'
@@ -32,33 +26,15 @@ import { createDiscover } from './discover.js'
 import { createWorkRefresh } from './work-refresh.js'
 
 const HOUR_MS = 3_600_000
-/** Downloads stop being started when the disk has less than this left. */
 const MIN_FREE_BYTES = 1e9
 
-/** No converter configured: only the formats sources have are offered. */
 const NO_CONVERTER = Object.freeze({ command: '', available: async () => false })
 
-/**
- * @param {object} options - as createRoomService, plus:
- * @param {object[]} options.sources - see src/sources/index.js
- * @param {number} options.autoDeleteDays
- * @param {string[]} [options.notifyCommand] - run with a JSON line on stdin when a followed work gets a new season or episodes
- * @param {{ pauseMs?: number, random?: () => number }} [options.follow] - pacing of the checks of followed works (tests)
- * @param {number} [options.changeIntervalMs] - the most often open pages are told of changes
- * @param {number} [options.workMaxAgeMs] - how old the saved copy of a source's work may get before it is asked for again in the background
- * @param {number} [options.discoverMaxAgeMs] - the same for what Discover shows: a source's trending lists and the recommender's picks
- * @param {number} options.coverCacheBytes - the most disk cover pictures may use
- * @param {{ command: string[], env?: object }} [options.recommender] - where picks come from (src/presence.js)
- * @param {() => object | undefined} [options.points] - the points plugin's service right now, if installed (src/points.js)
- * @param {{ from: string, to: string }} [options.bingeNight] - starting to watch in this window is a binge night
- * @param {{ ahead: number, behind: number, capBytes: number }} options.cache - the rolling cache's window (episodes ahead of and behind where people are) and its cap in bytes (0 for none)
- */
 export function createMediaHub(options) {
   const { stateDir, libraryRoots, logger, now = Date.now } = options
   const sources = new Map(options.sources.map(source => [source.id, source]))
   const covers = createCovers({ dir: join(stateDir, 'covers'), capBytes: options.coverCacheBytes, ffmpeg: options.tools.ffmpeg, logger }, id => sources.get(id))
   const log = createWatchLog({ file: join(stateDir, LOG_NAME), now, logger })
-  // What open pages are told: a kind of change (`library`, `rooms`, `shelf`, `discover`), at most once per interval, so a download's progress doesn't flood a page.
   const changes = createNotices({ spacingMs: options.changeIntervalMs ?? 300 })
   const points = createExtras({ points: options.points ?? (() => undefined), night: options.bingeNight ?? { from: '01:00', to: '06:00' }, locales: () => readWords(LOCALE_DIR, logger), now })
   const books = createBooks({ changed: () => changes.notify('shelf'), dir: join(stateDir, 'books'), sources, capBytes: options.books?.capBytes ?? 0, converter: options.books?.converter ?? NO_CONVERTER, covers, logger, now })
@@ -121,14 +97,12 @@ export function createMediaHub(options) {
     cache.enforce().catch(() => {})
   }, HOUR_MS)
 
-  /** The show folder a room plays from (null for plain files). */
   function roomShow(id) {
     const room = rooms.listRooms().find(entry => entry.id === id)
     if (room === undefined) throw codedError('not_found', 'no such room')
     return room.show
   }
 
-  /** Episodes landed in a downloading show, or its download ended: rooms on it follow the files. */
   async function onFiles(job) {
     changes.notify('library')
     await rooms.syncShow(job.dir)
@@ -136,7 +110,6 @@ export function createMediaHub(options) {
     await cache.enforce()
   }
 
-  /** Tell whoever is listening (the configured command) about news of a followed work; failures are only logged. */
   function notify(event) {
     const [command, ...args] = options.notifyCommand ?? []
     if (command === undefined) return
@@ -152,7 +125,6 @@ export function createMediaHub(options) {
 
   const followStart = (info, at = now()) => ({ since: at, seen: seenAtStart(info.id, info), checkedAt: at, nextAt: nextCheckAt(at, (options.follow?.random ?? Math.random)()) })
 
-  /** An empty show for a work: its details and episode list, nothing on disk. */
   async function adoptEmpty(sourceId, item) {
     if (!(item.episodes > 0)) throw codedError('empty', `${item.title || item.id} has no episodes yet`)
     const dir = await folderFor(sourceId, item)
@@ -180,14 +152,12 @@ export function createMediaHub(options) {
     ...options.follow,
   })
 
-  /** A show's source and its saved work; a copy missing or about a day old is asked for again in the background (src/work-refresh.js), never waited for. */
   const shownEntry = (show) => {
     const entry = { source: library.workSource(show), work: library.workOf(show) }
     refreshWork(show, entry)
     return entry
   }
 
-  /** A show's work with its pictures as routes of this plugin. */
   const withCovers = show => (show.work && show.source?.source ? { ...show, work: covers.decorate(show.source.source, show.work) } : show)
 
   function source(id) {
@@ -196,11 +166,6 @@ export function createMediaHub(options) {
     return found
   }
 
-  /**
-   * Whether a series is new here: neither it nor any of its seasons (`related`, relation `season`) was ever had, in the
-   * library now (by source and id) or anywhere in the watch log (by the folder it would have). Going on with a series,
-   * a later season included, is never new.
-   */
   async function isNewSeries(sourceId, item) {
     if (!(item.episodes > 1)) return false
     const works = [item, ...(item.related ?? []).filter(other => other.relation === 'season' && other.id)]
@@ -209,14 +174,12 @@ export function createMediaHub(options) {
     return !works.some(work => inLibrary.has(`${sourceId}\n${work.id}`) || foldersFor(sourceId, work).some(path => logged.has(path)))
   }
 
-  /** The folders a work may get in the library: its clean title, or that with a mark when the title is taken. */
   function foldersFor(sourceId, work) {
     const name = cleanName(work.title ?? '')
     const mark = createHash('sha256').update(`${sourceId}\n${work.id}`).digest('hex').slice(0, 8)
     return [name, `${name} (${mark})`].map(candidate => join(libraryRoots[0], candidate))
   }
 
-  /** A library folder for a work from a source: its title, or title plus a short mark of its id (ids may be addresses) when another show has that name. */
   async function folderFor(sourceId, item) {
     for (const path of foldersFor(sourceId, item)) {
       const exists = await stat(path).then(() => true, () => false)
@@ -238,24 +201,15 @@ export function createMediaHub(options) {
       follows.start()
     },
 
-    // ---------------------------------------------------------- rooms
-
-    /**
-     * Open a room. A library show continues where its viewers stopped unless
-     * `start` says otherwise.
-     */
     async createRoom(input) {
-      // Opening a room starts watching: late at night that is a binge night for a person whose points price it.
       const person = typeof input.person === 'string' ? input.person : ''
       const tickets = await points.pay(person, points.wants({ starts: true }))
       let start = input.start ?? null
-      // A room on a library show continues where its viewers stopped, however it was asked for (page, person route, tool).
       if (start === null && typeof input.path === 'string') {
         const show = library.showPath(input.path)
         if (show !== null) start = await library.resumeFrom(show)
       }
       if (typeof input.path === 'string') follows.opened(library.showPath(input.path))
-      // A room fetches with the account of the person who opened it, for everyone in it.
       const show = typeof input.path === 'string' ? library.showPath(input.path) : null
       const from = show === null ? null : library.workSource(show)
       if (from && typeof input.person === 'string' && from.person !== input.person) library.mark(show, { source: { ...from, person: input.person } })
@@ -266,7 +220,6 @@ export function createMediaHub(options) {
     watchTogether: id => rooms.watchTogether(id),
     waitReady: (...args) => rooms.waitReady(...args),
     room: id => rooms.room(id),
-    /** Open rooms with a preview of what plays: the show's cover and a frame of the episode now on. */
     async listRooms() {
       return Promise.all(rooms.listRooms().map(async ({ file, ...room }) => {
         const show = room.show === null ? null : withCovers({ source: library.workSource(room.show), work: library.workOf(room.show) })
@@ -281,9 +234,6 @@ export function createMediaHub(options) {
     sweep: () => rooms.sweep(),
     pruneCache: days => rooms.pruneCache(days),
 
-    // ---------------------------------------------------------- presence (src/presence.js)
-
-    /** Finished or removed shows this person hasn't said how they found. */
     async pendingRatings(person) {
       const [list, events] = await Promise.all([library.list(), log.read()])
       return pendingRatings({ shows: list.shows, events, person: person.key, now: now() })
@@ -295,7 +245,6 @@ export function createMediaHub(options) {
     },
     trending: (sourceId, kind) => discover.trending(sourceId, kind),
     picks: (person, narrow) => discover.picks(person, narrow),
-    /** Keep a recap or suggested steps with a show (the tool's annotate). */
     annotate(path, input) {
       const show = library.annotate(path, parseAnnotation(input))
       return { ok: true, show }
@@ -307,17 +256,11 @@ export function createMediaHub(options) {
       return { ok: true }
     },
 
-    // ---------------------------------------------------------- library
-
     async library() {
       const list = await library.list()
       for (const show of list.shows) if (show.source?.source) refreshWork(show.path, { source: show.source, work: show.work })
       return { ...list, shows: list.shows.map(withCovers) }
     },
-    /**
-     * The details of the work a room's show came from (or null), the quality its episodes are fetched in, and which of
-     * the work's danmaku and comments its source offers.
-     */
     roomWork(id) {
       const show = roomShow(id)
       const from = library.workSource(show)
@@ -329,7 +272,6 @@ export function createMediaHub(options) {
         ...remarks.offered(from),
       }
     },
-    /** The danmaku of a room's item, from the copy kept with its show; the next episode's is made ready meanwhile. */
     async roomDanmaku(id, index) {
       const show = roomShow(id)
       const from = library.workSource(show)
@@ -339,13 +281,11 @@ export function createMediaHub(options) {
       if (number < (from.episodes ?? 0)) remarks.danmaku(show, from, number + 1).catch(error => logger.warn('media hub: danmaku of %s episode %d: %s', show, number + 1, error.message))
       return answer
     },
-    /** The comments on a room's work: the kept first page, or the page after `cursor`. */
     roomComments(id, cursor = '') {
       const show = roomShow(id)
       const from = library.workSource(show)
       return from === null ? { total: 0, items: [], next: null, at: null } : remarks.comments(show, from, cursor)
     },
-    /** Fetch a room's show in one of the qualities its work offers, from the episodes after the one it is on. */
     async roomQuality(id, quality) {
       const show = roomShow(id)
       const offered = show === null ? [] : library.workOf(show)?.qualities ?? []
@@ -361,18 +301,9 @@ export function createMediaHub(options) {
     countdownShow: (path, by) => library.countdown(path, { by }),
     sweepLibrary: () => library.sweep(),
 
-    // ---------------------------------------------------------- shelves
-
-    /** Each person's books (src/books.js); the shelf routes key them by person. */
     books,
 
-    // ---------------------------------------------------------- sources
-
     sources: () => describeSources([...sources.values()]),
-    /**
-     * Search one source, or with `ALL_SOURCES` every available source that has `kind`, at once. Each result
-     * carries the source it came from; under all sources a failing source is reported in `failed` and the others still answer.
-     */
     async search(sourceId, query, kind, offset = 0, filters = {}) {
       const ask = async (one) => {
         const { results, next } = await one.search(query, { kind, offset, filters })
@@ -388,18 +319,9 @@ export function createMediaHub(options) {
       if (candidates.length > 0 && failed.length === candidates.length) throw codedError('source_failed', failed.map(entry => entry.message).join('; '))
       return { results: interleave(answers.map(answer => (answer.status === 'fulfilled' ? answer.value.results : []))), next: null, failed }
     },
-    /** A work's details; `person` and `language` say who asks (their account for its site) and in which language (subtitles). */
     info: async (sourceId, id, asking = {}) => ({ ...covers.decorate(sourceId, await source(sourceId).info(id, asking)), source: sourceId }),
     coverFile: key => covers.file(key),
 
-    /**
-     * Put a work from a source into the library. `watch` opens a room on it
-     * at once, for the asker alone unless `together` (its episode shows as preparing until it is fetched); either
-     * way only the rolling cache's window is downloaded, unless `all` keeps
-     * the whole show offline. The show keeps how its episodes are fetched: the `quality` a source offers a choice of (Link),
-     * whose account (`person`, the one asking) and the viewer's `language`, for the captions chosen with each episode.
-     * @param {{ source: string, id: string, watch?: boolean, all?: boolean, quality?: string, by?: string, person?: string, language?: string }} input
-     */
     async fetch({ source: sourceId, id, watch = false, together = false, all = false, quality = '', by = '', person = '', language = '' }) {
       const item = await source(sourceId).info(id, { person, language })
       if (!(item.episodes > 0)) throw codedError('empty', `${item.title || id} has no episodes`)
@@ -420,10 +342,6 @@ export function createMediaHub(options) {
       return { path: dir, title: item.title, episodes: item.episodes, estimate: count * (EPISODE_BYTES[item.kind] ?? EPISODE_BYTES.drama), room, download: downloads.state(dir) }
     },
 
-    /**
-     * Follow a work, or stop following it. A work not in the library is added as an empty show; the host then looks for its
-     * next season (and more episodes) now and then, and adds a new season by itself.
-     */
     async followWork({ source: sourceId, id, follow = true }) {
       const found = (await library.list()).shows.find(show => show.source?.source === sourceId && show.source.id === id)
       if (!follow) {
@@ -439,21 +357,17 @@ export function createMediaHub(options) {
       library.setFollow(dir, followStart(info))
       return { path: dir, follow: true }
     },
-    /** The checks of followed works, for tests and for the assistant: one show now, or whatever is due. */
     checkFollow: path => follows.check(path),
     sweepFollows: () => follows.sweep(),
     followsDue: at => dueFollows(library.follows(), at),
-    /** Someone has seen what a check found for a show: its new season or new episodes. */
     dismissNews: path => library.dismiss(path),
 
-    /** Keep a show's every episode on disk, or go back to the rolling cache. */
     async pinShow(path, pinned, by) {
       const answer = await library.pin(path, pinned, { by })
       await cache.refresh(answer.path, { retry: true })
       return answer
     },
 
-    /** Start a show's download again after it failed. */
     async retryDownload(path) {
       const show = library.showPath(path)
       if (show === null || downloads.job(show) === undefined) throw codedError('not_found', 'no download for this show')
@@ -468,18 +382,14 @@ export function createMediaHub(options) {
       return { cancelled: resolve(path) }
     },
 
-    /** A download someone waits on to watch: its state and, once open, its room. */
     download: path => {
       const show = library.showPath(path)
       return show === null ? null : downloads.state(show)
     },
 
-    // ---------------------------------------------------------- watch log
-
     history: opts => log.history(opts),
     logFile: log.file,
 
-    /** Be told (with the kinds of what changed: `library`, `rooms`, `shelf`) when something a page shows changes; returns a way to stop. */
     listenChanges: listener => changes.listen(listener),
 
     async dispose() {

@@ -1,8 +1,3 @@
-/**
- * The media hub page: three tabs (Watching, Library, Discover) or one
- * room. client.js renders `Page` once this module has loaded. The tab, and
- * under Discover the source and category, live in the URL (web/nav.js).
- */
 import { DiscoverView } from './discover-view.js'
 import { LibrarySection } from './library-view.js'
 import { clearNav, readNav, TABS, writeNav } from './nav.js'
@@ -10,10 +5,8 @@ import { RoomView } from './room-view.js'
 import { WatchingTab, withNews } from './watching-view.js'
 import { Changes, K, Known, P, api, h, React, setWords } from './ui.js'
 
-/** Marks the history entries this page added, so a back control knows going back stays on the page. */
 const PUSHED = 'vsyncPushed'
 
-/** The page's place, kept in the URL: tab changes add a history entry (back goes to the last tab), the rest replace it. */
 function useNav() {
   const [nav, setNav] = React.useState(() => readNav(location.search))
   const current = React.useRef(nav)
@@ -29,7 +22,6 @@ function useNav() {
     const next = { ...current.current, ...patch }
     const before = current.current
     if (next.tab === before.tab && next.source === before.source && next.kind === before.kind && next.work === before.work) return
-    // A new place (another tab, a work opened) is a history entry of its own, so back returns to the one before.
     const push = !replace && (next.tab !== before.tab || next.work !== before.work)
     history[push ? 'pushState' : 'replaceState'](push ? { ...history.state, [PUSHED]: true } : history.state, '', `${location.pathname}${writeNav(location.search, next)}${location.hash}`)
     current.current = next
@@ -39,11 +31,9 @@ function useNav() {
 }
 
 function Home({ t, nav, go, onOpen, rooms, library, load }) {
-  /** Discover keeps its search and results while another tab is open, once it has been visited. */
   const [visitedDiscover, setVisitedDiscover] = React.useState(nav.tab === 'discover')
   React.useEffect(() => { if (nav.tab === 'discover') setVisitedDiscover(true) }, [nav.tab])
 
-  // Coming back from a room, what the page shows is fresh, not up to one poll old.
   React.useEffect(() => { load() }, [load])
 
   const count = tab => (tab === 'watching' && (rooms?.length ?? 0) + withNews(library).length > 0 ? (rooms?.length ?? 0) + withNews(library).length : null)
@@ -73,7 +63,6 @@ function Home({ t, nav, go, onOpen, rooms, library, load }) {
         h(DiscoverView, { t, nav, onNav: go, onOpen, onSaved: load, onBack: () => (history.state?.[PUSHED] ? history.back() : go({ work: null }, { replace: true })) }))))
 }
 
-/** `onRoom` hears which room the page shows (or null), so client.js can hand it on when DSH swaps the plugin's browser half. */
 export function Page({ t, initialRoom, onRoom }) {
   setWords(t)
   const [roomId, setRoomId] = React.useState(initialRoom)
@@ -84,12 +73,10 @@ export function Page({ t, initialRoom, onRoom }) {
 
   const load = React.useCallback(async () => {
     const [list, lib] = await Promise.all([api('rooms'), api('library')])
-    // A room someone watches alone is theirs: it is listed once they open it to others.
     if (list.rooms) setRooms(list.rooms.filter(room => room.together))
     if (lib.shows) setLibrary(lib)
   }, [])
 
-  // The plugin announces every change of what the page shows (src/changes.js); the page re-reads then, and once when the stream (re)connects. No timer.
   const [shelf, setShelf] = React.useState(0)
   const [discover, setDiscover] = React.useState(0)
   const [shows, setShows] = React.useState(0)

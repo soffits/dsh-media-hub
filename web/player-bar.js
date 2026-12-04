@@ -1,12 +1,6 @@
-/**
- * The row under the picture, as phone players have it: danmaku on or off,
- * how they show and the show's quality behind one settings button, and full
- * screen with the danmaku kept on top.
- */
 import { AREAS, OPACITIES, SIZES } from './danmaku-layer.js'
 import { Icon, Popover, React, fill, h, qualityLabel } from './ui.js'
 
-/** One choice among a few, as chips. */
 function Choice({ label, options, value, onChange }) {
   return h('div', { className: 'vsync-setting' },
     h('span', { className: 'vsync-settingLabel' }, label),
@@ -20,19 +14,8 @@ function Choice({ label, options, value, onChange }) {
 }
 
 const percent = value => `${Math.round(value * 100)}%`
-/** The words for AREAS, in its order. */
 const AREA_WORDS = Object.freeze(['quarter', 'half', 'full'])
 
-/**
- * @param {object} props
- * @param {{ on: boolean, opacity: number, area: number, size: string }} props.settings - this viewer's danmaku settings
- * @param {(patch: object) => void} props.onSettings
- * @param {boolean} props.danmaku - whether the show's source has danmaku
- * @param {number | null} props.count - how many the episode has, once known
- * @param {{ value: string, choices: string[], onChange: (quality: string) => void, busy: boolean } | null} props.quality
- * @param {boolean} props.full - whether the player fills the screen
- * @param {() => void} props.onFull
- */
 export function PlayerBar({ t, settings, onSettings, danmaku, count, quality, full, onFull }) {
   const danmakuSettings = danmaku && settings.on && [
     h(Choice, { key: 'opacity', label: t('danmaku.opacity'), value: settings.opacity, onChange: opacity => onSettings({ opacity }), options: OPACITIES.map(value => ({ value, label: percent(value) })) }),

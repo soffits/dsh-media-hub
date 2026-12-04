@@ -1,15 +1,3 @@
-/**
- * Which way an outbound request goes, from the `proxies` setting: a list of
- * host rules (src/hosts.js), each with a proxy URL. The first rule naming a
- * host wins; a host no rule names goes direct. Every request the hub makes
- * itself (pictures) and every yt-dlp call asks here, so no site is named in
- * code.
- *
- * A request may name the page it belongs to (a video's thumbnail): it takes
- * the first rule naming its own host or that page's host, so a picture on a
- * CDN nobody listed goes the way its site goes. While a rule's hosts file
- * can't be read, requests fail rather than go direct.
- */
 import { createWriteStream } from 'node:fs'
 import { connect } from 'node:net'
 import { request as httpRequest } from 'node:http'
@@ -20,13 +8,11 @@ import { SocksProxyAgent } from 'socks-proxy-agent'
 import { codedError } from './errors.js'
 import { createHostRules, hostOf } from './hosts.js'
 
-/** Proxy URL schemes, the ones yt-dlp takes too. */
 export const PROXY_URL = /^(socks4a?|socks5h?|https?):\/\/[^\s/]+\/?$/
 const MAX_REDIRECTS = 5
 const USER_AGENT = 'dsh-media-hub'
 const PROBE_TIMEOUT_MS = 3000
 
-/** Whether a proxy accepts a connection at all: the signal that tells "the proxy is down" from "the site said no". */
 export function proxyAnswers(proxy, timeoutMs = PROBE_TIMEOUT_MS) {
   const { hostname, port, protocol } = new URL(proxy)
   const defaultPort = protocol.startsWith('socks') ? 1080 : protocol === 'https:' ? 443 : 80
@@ -39,15 +25,10 @@ export function proxyAnswers(proxy, timeoutMs = PROBE_TIMEOUT_MS) {
   })
 }
 
-/**
- * @param {{ url: string, hosts?: string[], hostsFile?: string }[]} rules - the `proxies` setting
- * @param {{ read?: (path: string) => Promise<string>, version?: (path: string) => Promise<number> }} [io] - tests replace the file system
- */
 export function createProxies(rules = [], io = {}) {
   const hostRules = createHostRules(rules, io)
   const agents = new Map()
 
-  /** The proxy URL for a request to `url` on behalf of `page`, or '' to go direct. */
   async function route(url, page = '') {
     try {
       return (await hostRules.match(url, page))?.url ?? ''
@@ -62,7 +43,6 @@ export function createProxies(rules = [], io = {}) {
     return agents.get(proxy)
   }
 
-  /** One GET through its route; resolves with the response once headers arrive. */
   async function get(url, page, timeoutMs) {
     const protocol = new URL(url).protocol
     if (protocol !== 'https:' && protocol !== 'http:') throw codedError('invalid', `not a web address: ${url}`)
@@ -79,10 +59,6 @@ export function createProxies(rules = [], io = {}) {
   return {
     route,
 
-    /**
-     * Fetch `url` into `file` through its route, following redirects (each hop routed again).
-     * @param {{ page?: string, maxBytes: number, timeoutMs: number }} options
-     */
     async download(url, file, { page = '', maxBytes, timeoutMs }) {
       let target = url
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {

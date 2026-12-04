@@ -1,81 +1,44 @@
-/**
- * The browser side of a room: the sync channel, the clock, and a player
- * kept in step with the room.
- *
- * The room's state on the server is the truth. Each viewer measures its
- * clock offset to the server, computes where the room is now, and corrects
- * its own player toward that (src/sync.js). What the viewer does in the
- * player (play, pause, seek, rate, end of an episode, a stall) goes to the
- * server as an operation; the server's next state brings everyone along.
- * While the room's ready gate is open (src/room.js) the player holds at the
- * room's position and says `ready` once it can play a few seconds ahead;
- * a start the server set slightly in the future is kept to the millisecond.
- * A dropped socket leaves the local player alone; the next state resyncs it.
- */
 import { DRIFT, clockOffset, correction, expectedPosition, preloadDue } from './sync.js'
 import { canStart, offerTap, shouldPrime } from './readiness.js'
 import { playsHlsNatively } from './hls-engine.js'
 import { defaultCaption, parseCaption } from './captions.js'
 import { DOUBLE_CLICK_MS, pictureClick } from './picture-click.js'
 
-/** Reconcile the player with the room this often. */
 const TICK_MS = 500
-/** Clock pings: a quick burst on connect, then one this often. */
 const PING_MS = 10_000
 const PING_BURST = 5
 const PING_SAMPLES = 8
-/** After a seek, let the player settle this long before correcting again. */
 const SEEK_SETTLE_MS = 1500
-/** Buffering shorter than this does not stop the room. */
 const STALL_GRACE_MS = 1000
-/** A ready report the server has not acknowledged is sent again after this long (a reconnect lost it). */
 const READY_RESEND_MS = 2000
-/** After a start, the player gets this long to spin up before drift or stalls count. */
 const START_SETTLE_MS = 1000
-/** Events that count as a tap for letting media play (touchend on iOS, click elsewhere). */
 const TAP_EVENTS = ['touchend', 'click']
-/** Reconnect delays. */
 const RETRY_MS = [500, 1000, 2000, 4000, 8000]
-/** A seek in the native controls fires several events while dragging; report the last. */
 const SEEK_DEBOUNCE_MS = 250
-/** How long our own commands' events are not reported as the viewer's. */
 const QUIET_MS = 1500
-/** After the viewer acts, corrections wait this long for the server to echo it. */
 const ECHO_WAIT_MS = 1500
-/** Paused players are moved when this far from the room. */
 const PAUSED_TOLERANCE_S = DRIFT.ignore
-/** A priming play that has not started by then is given up. */
 const PRIME_LIMIT_MS = 5000
-/**
- * WebKit lets a media element play with sound only once that very element was played from a tap; a second element swapped
- * in would not be allowed to start. There the one element stays and is reused, and the next episode is not preloaded.
- */
 const swapKeepsPlayPermission = () => !('webkitSupportsPresentationMode' in HTMLVideoElement.prototype)
 
-/** An HTML <video> as a media hub player, with hls.js where the browser's own HLS is not the one to use (web/hls-engine.js). */
 function createVideoPlayer(stage, events, { base, language, trackLabel, onFullScreen }) {
   let video = null
   let hls = null
   let src = null
-  /** The next episode loading in a second element, swapped in when the room gets there: { url, video }. */
   let next = null
   const expect = { play: 0, pause: 0, rate: null, seekTo: null, seekUntil: 0 }
   let seekTimer = null
-  /** A muted play started only to make the browser load (see prime); its events are not the viewer's. */
   let priming = false
-  /** When each element last fetched media data. */
   const progressAt = new WeakMap()
 
   const now = () => Date.now()
   const absolute = item => new URL(item.src, document.baseURI).href
 
-  /** A <video> whose events are the player's: only the one in front reports. */
   function makeVideo() {
     const el = document.createElement('video')
     el.className = 'vsync-media'
     el.playsInline = true
     el.preload = 'auto'
-    // Full screen is the player's box, with the danmaku over the picture (room-view.js); a bare <video> there hides them.
     el.controlsList?.add('nofullscreen')
     const front = () => el === video
     const reports = () => front() && !priming
@@ -102,8 +65,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
       if (expect.rate !== null && Math.abs(el.playbackRate - expect.rate) < 1e-6) return
       events.onRate?.(el.playbackRate)
     })
-    // A click on the picture plays or pauses (through the element, so the room hears it like any play or pause),
-    // a double click goes full screen; the browser keeps taps and its own control bar.
     let press = null
     let clickTimer = null
     el.addEventListener('pointerdown', (event) => { press = { pointerType: event.pointerType, paused: el.paused } })
@@ -131,7 +92,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
     return el
   }
 
-  /** Every subtitle as a track the native controls offer; the one src/captions.js picks for the viewer is on, or none. */
   function addTracks(el, item) {
     for (const track of [...el.querySelectorAll('track')]) track.remove()
     const on = defaultCaption(item.subtitles.map(sub => sub.label), language)
@@ -162,7 +122,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
   video.controls = true
   stage.append(video)
 
-  /** A playlist that may still grow (an episode being fetched) starts where the room is, not at its newest segment. */
   async function attachHls(url, startAt) {
     const { default: Hls } = await import(new URL('./hls.mjs', import.meta.url).href)
     if (!Hls.isSupported()) throw new Error('This browser cannot play HLS.')
@@ -171,7 +130,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
     hls.attachMedia(video)
   }
 
-  /** Put the preloaded element in front of the finished one, keeping the viewer's volume. */
   function swapIn(startAt) {
     const old = video
     video = next.video
@@ -184,11 +142,9 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
     old.replaceWith(video)
     release(old)
     if (startAt > 0) video.currentTime = startAt
-    // Its metadata arrived while it was loading in the background, when it did not speak for the room.
     if (Number.isFinite(video.duration)) events.onDuration?.(video.duration)
   }
 
-  /** What readiness.js needs to know about an element. */
   const media = el => ({
     readyState: el.readyState,
     seeking: el.seeking,
@@ -198,11 +154,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
     loadIdleMs: now() - (progressAt.get(el) ?? 0),
   })
 
-  /**
-   * Play muted until playback really starts, then pause and go back to where it stood. Safari on iOS loads (almost)
-   * nothing for a paused element, so this is what gets the data in. Muted, it needs no tap; from a tap it also lets the
-   * element play with sound later. The play() call happens synchronously, so a tap that calls this still counts.
-   */
   function prime() {
     const el = video
     if (priming || !el.paused) return Promise.resolve(false)
@@ -225,7 +176,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
           expect.seekUntil = now() + 5000
           el.currentTime = at
         }
-        // The pause and seek events above are still on their way; they are ours, not the viewer's.
         setTimeout(() => { priming = false }, 0)
         resolve(ok)
       }
@@ -238,7 +188,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
 
   return {
     kind: 'file',
-    /** Load the next episode in the background, so switching to it is near-instant. Not for HLS through hls.js, which is not preloaded. */
     preload(item) {
       const url = absolute(item)
       if (next?.url === url || url === src || !swapKeepsPlayPermission()) return
@@ -260,7 +209,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
       hls = null
       expect.seekTo = startAt
       expect.seekUntil = now() + 5000
-      // A preloaded episode that can play is swapped in (not while the old one is full screen or in a picture-in-picture window).
       const usable = next?.url === url && next.video.readyState >= 3 && document.fullscreenElement !== video && document.pictureInPictureElement !== video
       if (usable) return swapIn(startAt)
       dropNext()
@@ -275,16 +223,11 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
     },
     ready: () => video.readyState >= 1,
     duration: () => video.duration,
-    /** The next episode is loaded far enough to start at once when its turn comes. */
     nextReady: () => next !== null && next.video.currentTime < 0.05 && canStart(media(next.video)),
     canStart: () => !priming && canStart(media(video)),
     loadIdleMs: () => media(video).loadIdleMs,
     prime,
     get priming() { return priming },
-    /**
-     * On the viewer's first tap in the room, play and pause the element at once (muted, so nothing is heard). WebKit then
-     * lets this element play with sound from then on, which the room's later starts need.
-     */
     warm() {
       if (video.dataset.played === 'true' || !video.paused || priming) return
       const muted = video.muted
@@ -329,7 +272,6 @@ function createVideoPlayer(stage, events, { base, language, trackLabel, onFullSc
 
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, '0')).join('')
 
-/** One id per browser tab, kept across reconnects and reloads of the tab. */
 function tabClientId() {
   try {
     const stored = sessionStorage.getItem('media-hub.clientId')
@@ -342,16 +284,6 @@ function tabClientId() {
   }
 }
 
-/**
- * Join a room.
- * @param {object} options
- * @param {URL} options.base - the /media-hub/ base URL
- * @param {string} options.roomId
- * @param {string} options.name - shown to the others
- * @param {HTMLElement} options.stage - element the player fills
- * @param {(view: object) => void} options.onUpdate - connection, room, members, needsGesture, drift
- * @param {(event: object) => void} options.onEvent - { kind: 'action', last } | { kind: 'joined' | 'left', name }
- */
 export function joinRoom({ base, roomId, name, language = '', trackLabel = label => label, stage, onUpdate, onEvent, onFullScreen }) {
   const clientId = tabClientId()
   const samples = []
@@ -381,7 +313,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
   let advancing = false
   let advanceTimer = null
   let nextSent = null
-  /** While the open gate waits for this viewer: { gate, since, primed }. */
   let held = null
 
   const serverNow = () => Date.now() + (offset?.offset ?? 0)
@@ -399,7 +330,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     })
   }
 
-  /** The open ready gate as the page shows it: whether it holds a playing room, for how long, whether "start without" is offered. */
   function waitView() {
     const gate = state?.room.gate ?? null
     if (gate === null) return null
@@ -484,7 +414,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     view()
   }
 
-  /** The viewer did something in the player: let the server's answer, not the old state, decide. */
   const local = () => { localUntil = Date.now() + ECHO_WAIT_MS }
   const events = {
     onLocal: local,
@@ -510,10 +439,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     onError: message => onEvent({ kind: 'error', message }),
   }
 
-  /**
-   * The server scheduled the switch to the next episode at the moment this one ends on the room's clock, because everyone
-   * has it loaded: make the switch here at that moment too, without waiting for the server's word to arrive.
-   */
   function scheduleAdvance(advance) {
     if (advance === null || advance === undefined) {
       clearTimeout(advanceTimer?.id)
@@ -537,7 +462,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     }
   }
 
-  /** Hold at the room's position until the start the server set, then start on the dot. */
   function scheduleStart(at) {
     if (startTimer?.at === at) return
     clearTimeout(startTimer?.id)
@@ -561,7 +485,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     startTimer = null
   }
 
-  /** Tell the room this viewer can play from the gate's position. */
   function reportReady(current) {
     const gate = state.room.gate
     if (gate === null) return
@@ -574,7 +497,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
 
   const ownWait = () => state.members.find(member => member.clientId === clientId)?.wait ?? null
 
-  /** Keep track of how long the gate has waited for this viewer, and prime a player that does not load while paused. */
   function helpLoading(current) {
     const gate = state.room.gate
     if (gate === null || ownWait() !== 'loading') {
@@ -595,11 +517,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     return player
   }
 
-  /**
-   * Report buffering that lasts, once per stall, so the room waits for this
-   * viewer. Buffering right after our own seek or a start is the player
-   * spinning up, not a stall; the server debounces as well.
-   */
   function watchBuffering(current) {
     const now = Date.now()
     const buffering = current.buffering()
@@ -637,7 +554,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     if (current.priming) return
     if (!current.ready() || Date.now() < localUntil) return
     watchBuffering(current)
-    // Held by a gate, paused, or a start still ahead: wait at the room's position (a paused player keeps loading).
     const startsLater = clock.playing && serverNow() < clock.updatedAt
     if (!clock.playing || startsLater) {
       if (!current.paused()) current.pause()
@@ -655,7 +571,6 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     }
     if (current.paused()) {
       if (Date.now() < settleUntil) return
-      // A refused autoplay that the element did not report leaves it paused after its attempt.
       if (playAttempts >= 2 && !needsGesture) {
         needsGesture = true
         view()
@@ -693,20 +608,17 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
     }
   }
 
-  /** Start loading the next episode in the background once this one is close to its end (or short). */
   function preloadNext() {
     if (player === null || state === null) return
     const next = state.room.items[state.room.index + 1]
     if (next === undefined || next.status !== 'ready' || loadedIndex !== state.room.index) return
     if (preloadDue({ duration: player.duration(), position: player.position() })) player.preload(next)
-    // Tell the room this viewer can switch with no waiting, so it can schedule the switch for the end of the episode.
     if (nextSent !== state.room.index && player.nextReady?.()) {
       nextSent = state.room.index
       op({ op: 'nextready', from: state.room.index })
     }
   }
 
-  /** The viewer's first tap in the room lets the player start with sound later (WebKit asks for that per element). */
   const firstTap = () => {
     if (player === null || typeof player.warm !== 'function') return
     player.warm()
@@ -724,25 +636,20 @@ export function joinRoom({ base, roomId, name, language = '', trackLabel = label
 
   return {
     clientId,
-    /** The <video> in front, which danmaku follow (the player swaps elements between episodes); null before one plays. */
     get media() { return player?.element ?? null },
-    /** Switch the room to an episode. */
     select(index) {
       op({ op: 'select', index })
     },
-    /** Start without the viewers the open gate still waits for. */
     skip() {
       const gate = state?.room.gate
       if (gate) op({ op: 'skip', gate: gate.id })
     },
-    /** From a tap: make a player that sits loading start fetching (a muted play, then back to the room's position). */
     continueLoading() {
       if (typeof player?.prime !== 'function') return
       if (held !== null) held.primed = true
       player.prime().then(() => reconcile())
       view()
     },
-    /** Start playback after the browser refused to without a click. */
     unlock() {
       needsGesture = false
       playAttempts = 0

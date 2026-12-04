@@ -15,7 +15,6 @@ test('expected position stops at the end and never goes below zero', () => {
 })
 
 test('clock offset takes the sample with the shortest round trip', () => {
-  // Server is 5000 ms ahead. The slow sample is skewed by an asymmetric path.
   const samples = [
     { sent: 0, received: 400, server: 5300 },
     { sent: 1000, received: 1040, server: 6020 },

@@ -13,7 +13,6 @@ const tools = { ffmpeg: 'ffmpeg', ffprobe: 'ffprobe', maxHeight: 1080, threads: 
 const HELD_FFMPEG = fileURLToPath(new URL('./fixtures/held-ffmpeg.mjs', import.meta.url))
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
-/** Wait until `check()` is truthy. */
 async function until(what, check, timeoutMs = 5000) {
   const end = Date.now() + timeoutMs
   while (Date.now() < end) {
@@ -25,10 +24,6 @@ async function until(what, check, timeoutMs = 5000) {
 
 const numbered = n => `${String(n).padStart(2, '0')} 第${n}集.mp4`
 
-/**
- * A source of `episodes` small files (copies of `video` when given). `calls` records each run's range.
- * Gated, every episode waits for `next()`; otherwise they land at once.
- */
 function stubSource(episodes = 3, { gated = false, video = null } = {}) {
   let release = null
   const calls = []
@@ -56,7 +51,6 @@ function stubSource(episodes = 3, { gated = false, video = null } = {}) {
       return { failed: [] }
     },
   }
-  /** Let the episode being waited on land. */
   const next = async () => {
     await until('an episode is waiting', () => release !== null)
     release()
@@ -66,7 +60,6 @@ function stubSource(episodes = 3, { gated = false, video = null } = {}) {
 
 const cacheOptions = { ahead: 2, behind: 1, capBytes: 0 }
 
-/** Watch episode `index` of a room to its end; `pass(ms)` moves the hub's clock. */
 async function watchThrough(a, index, pass) {
   a.send({ t: 'op', op: 'duration', index, duration: 100 })
   a.send({ t: 'op', op: 'play', position: 0 })
@@ -204,7 +197,6 @@ test('the window rolls with the room: watched episodes more than one behind are 
   assert.equal(state.room.items[0].src, null)
   assert.equal(state.room.items.length, 12)
 
-  // Jump far ahead: the episode itself comes first, then the ones after it; the skipped ones are not watched, so they stay.
   const before = stub.calls.length
   a.send({ t: 'op', op: 'select', index: 9 })
   await until('episodes 10 to 12 are fetched', () => [10, 11, 12].every(n => numbersIn(show).includes(n)))
@@ -239,10 +231,6 @@ test('a jump while an earlier run is in flight cuts it and fetches the jump targ
   a.ws.close()
 })
 
-/**
- * Episodes that take long to prepare (a codec browsers do not play, encoded by a stand-in ffmpeg that holds), and
- * what that ffmpeg was asked: `started()` and `stopped()` list the episode numbers.
- */
 function heldEncoding(t, dir) {
   const video = join(dir, 'mpeg4.mp4')
   makeVideo(video, { seconds: 1, codec: 'mpeg4' })
@@ -371,7 +359,6 @@ test('over the cap, the least recently watched episodes of unpinned shows go fir
   for (const name of filesOf(b.path)) utimesSync(join(b.path, name), old, old)
   await first.dispose()
 
-  // A new start with a small cap: only the window around the open room stays of the unpinned shows.
   const hub = makeHub(dir, stub.source, { cache: { ...cacheOptions, capBytes: 10 } })
   await hub.load()
   t.after(() => hub.dispose())
@@ -396,7 +383,6 @@ test('the least recently watched goes first when the cap is only a little exceed
   utimesSync(join(a.path, numbered(1)), old, old)
   utimesSync(join(b.path, numbered(2)), older, older)
   await first.dispose()
-  // Six files of 9 bytes ("episode N"), a cap of 45 keeps five: the oldest one goes.
   const hub = makeHub(dir, stub.source, { cache: { ...cacheOptions, capBytes: 45 } })
   await hub.load()
   t.after(() => hub.dispose())
@@ -419,7 +405,6 @@ test('the watch log records who watched what and where they stopped; history sum
   const url = await socketServer(t, hub)
   const a = await viewer(url(room.id), 'a', 'Alice')
   const b = await viewer(url(room.id), 'b', 'Carol')
-  /** Both report ready once the episode is prepared; the room then starts after its lead. */
   const bothReady = async (index) => {
     const state = await a.next(m => m.t === 'state' && m.room.index === index && m.room.items.every(item => item.status === 'ready') && m.members.length === 2)
     a.send({ t: 'op', op: 'duration', index, duration: 100 })
@@ -451,12 +436,10 @@ test('the watch log records who watched what and where they stopped; history sum
   assert.equal(history[0].stoppedAt.Carol.episode, 2)
   assert.ok(Math.abs(history[0].stoppedAt.Carol.position - 30) <= 1)
 
-  // As the page's person route asks: the path alone, no source.
   const again = await hub.createRoom({ path: show, by: 'Alice', fromPanel: true })
   const reopened = hub.room(again.room.id)
   assert.equal(reopened.index, 1)
 
-  // Watched marks: episode 1 watched, episode 2 partly, shared by both; Carol left earlier than the shared spot.
   const c = await viewer(url(again.room.id), 'c', 'Alice')
   const state = await c.next(m => m.t === 'state')
   assert.equal(state.room.items[0].watch.finished, true)
@@ -630,7 +613,6 @@ test('a room waiting on a download sees its progress, plays the episode while it
   const dir = tempDir()
   const sample = join(dir, 'sample.mp4')
   makeVideo(sample, { seconds: 1 })
-  // What a site sends while it is fetched: fragments readable from the start, a key frame every two seconds.
   const part = join(dir, 'part0.mp4')
   makeVideo(part, { seconds: 14, faststart: false, extra: ['-g', '20', '-movflags', 'frag_keyframe+empty_moov'] })
   const asked = []
@@ -713,7 +695,6 @@ test('with the points plugin, starting a series new to the hub is an extra; goin
   const calls = []
   const films = { ...workSource(1, calls), id: 'films' }
   const plain = workSource(3, calls)
-  // 42 and 77 are two seasons of one series, each listing the other; 50 and 51 stand alone
   const series = { ...plain, info: async id => ({ ...(await plain.info(id)), related: { 42: [{ id: '77', title: 'Next', relation: 'season' }], 77: [{ id: '42', title: 'First', relation: 'season' }] }[id] ?? [] }) }
   const hub = makeHub(dir, series, { sources: [series, films], points: () => points, bingeNight: { from: '00:00', to: '00:01' } })
   await hub.load()
@@ -722,10 +703,10 @@ test('with the points plugin, starting a series new to the hub is an extra; goin
   assert.equal((await hub.library()).shows.length, 0, 'nothing is saved before the yes')
   points.buy('ann', 'media:new_series', 'media:series:stub:42')
   await hub.fetch({ source: 'stub', id: '42', watch: false, person: 'ann' })
-  await hub.fetch({ source: 'stub', id: '42', watch: false, person: 'ann' })        // going on with it
-  await hub.fetch({ source: 'stub', id: '77', watch: false, person: 'ann' })        // 42's next season (related, relation season)
-  await hub.fetch({ source: 'films', id: '9', watch: false, person: 'ann' })        // one episode
-  await hub.fetch({ source: 'stub', id: '50', watch: false })                       // nobody signed in
+  await hub.fetch({ source: 'stub', id: '42', watch: false, person: 'ann' })
+  await hub.fetch({ source: 'stub', id: '77', watch: false, person: 'ann' })
+  await hub.fetch({ source: 'films', id: '9', watch: false, person: 'ann' })
+  await hub.fetch({ source: 'stub', id: '50', watch: false })
   await assert.rejects(hub.fetch({ source: 'stub', id: '51', watch: false, person: 'ann' }), error => error.code === 'points')
   assert.deepEqual(points.calls.filter(c => c[0] === 'buy' || c[0] === 'use').map(c => [c[0], c.at(-1)]),
     [['buy', 'media:series:stub:42'], ['use', 'media:series:stub:42']])
@@ -739,12 +720,12 @@ test('late at night, starting to watch is a binge night: one ticket for the whol
   const hub = makeHub(dir, films, { sources: [films], points: () => points, bingeNight: { from: '01:00', to: '06:00' }, now: () => new Date(2026, 10, 18, 2, 0).getTime() })
   await hub.load()
   t.after(() => hub.dispose())
-  const saved = await hub.fetch({ source: 'films', id: '9', watch: false, person: 'ann' })     // saving isn't watching
+  const saved = await hub.fetch({ source: 'films', id: '9', watch: false, person: 'ann' })
   await assert.rejects(hub.createRoom({ source: 'local', path: saved.path, person: 'ann' }), error => error.points?.item === 'media:binge_night')
   points.buy('ann', 'media:binge_night', 'media:binge:2026-11-18')
   const first = await hub.createRoom({ source: 'local', path: saved.path, person: 'ann' })
   const second = await hub.createRoom({ source: 'local', path: saved.path, person: 'ann' })
-  await hub.createRoom({ source: 'local', path: saved.path })                                    // the assistant's tool: nobody in particular
+  await hub.createRoom({ source: 'local', path: saved.path })
   const calls = points.calls.filter(c => c[0] === 'buy' || c[0] === 'use').map(c => [c[0], c.at(-1)])
   assert.deepEqual(calls, [['buy', 'media:binge:2026-11-18'], ['use', `media:start:${first.room.id}`], ['use', `media:start:${second.room.id}`]])
   assert.equal(points.players.ann, 60)

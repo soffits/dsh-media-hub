@@ -95,11 +95,9 @@ test('following a new work adds an empty show; a season that appears later is ad
   assert.deepEqual([shows[0].path, shows[0].episodes, shows[0].total, !!shows[0].follow], [followed.path, 0, 3, true], 'an empty show with its episode list')
   assert.equal(calls.length, 1)
 
-  // Nothing is asked again before it is due.
   await hub.sweepFollows()
   assert.equal(calls.length, 1)
 
-  // A season appears; the next daily check finds it (the check is brought forward here by hand).
   state.related = [{ id: '2', title: 'Show season 2', kind: 'drama', relation: 'season' }]
   await hub.checkFollow(followed.path)
   await until('the new season is in the library', async () => (await hub.library()).shows.length === 2)
@@ -108,14 +106,12 @@ test('following a new work adds an empty show; a season that appears later is ad
   assert.deepEqual([added.group, shows[0].group, !!added.follow, added.newSeason?.from], [shows[0].group, added.group, true, 'Show'])
   assert.deepEqual(shows.map(show => show.season), [1, 2], 'the seasons sit together, oldest first')
   assert.equal(added.episodes, 0, 'nothing was downloaded')
-  // The notifier makes the file and then writes into it, so wait for the news itself, not for the file.
   const news = () => { try { return JSON.parse(readFileSync(note, 'utf8')) } catch { return null } }
   await until('the news was passed on', () => news() !== null)
   assert.equal(news().type, 'season')
   const logged = readFileSync(join(dir, 'state', 'watch-log.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(line => line.type === 'library.newSeason')
   assert.deepEqual(logged.map(line => line.title), ['Show season 2'])
 
-  // The same season is not news twice; seeing the news clears it.
   await hub.checkFollow(followed.path)
   assert.equal((await hub.library()).shows.length, 2)
   await hub.dismissNews(added.path)

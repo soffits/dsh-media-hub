@@ -1,8 +1,3 @@
-/**
- * Running a source's program: in its own process group, so a cancel stops the
- * whole chain (a launcher, an interpreter, ffmpeg), with stdout collected or
- * read line by line and the tail of stderr kept for the error message.
- */
 import { spawn } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
@@ -10,7 +5,6 @@ import { codedError } from '../errors.js'
 
 const MAX_OUTPUT = 16 * 1024 * 1024
 
-/** Whether `command` names an executable file, on the PATH or by path. */
 export async function commandExists(command, path = process.env.PATH ?? '') {
   const candidates = isAbsolute(command) ? [command] : path.split(delimiter).filter(Boolean).map(dir => join(dir, command))
   for (const candidate of candidates) {
@@ -18,13 +12,11 @@ export async function commandExists(command, path = process.env.PATH ?? '') {
       await access(candidate, constants.X_OK)
       return true
     } catch {
-      // Not in this folder.
     }
   }
   return false
 }
 
-/** Run `argv` (with `input` on its stdin when given); resolves with the exit code, stdout (unless read by line), the tail of stderr and whether stdout overflowed. */
 export function run(argv, { signal, timeoutMs, onStdoutLine, cwd, env, input } = {}) {
   return new Promise((resolve, reject) => {
     const [command, ...args] = argv
@@ -37,7 +29,7 @@ export function run(argv, { signal, timeoutMs, onStdoutLine, cwd, env, input } =
     let stderr = ''
     let pending = ''
     let oversized = false
-    const stop = () => { try { process.kill(-child.pid, 'SIGTERM') } catch { /* already gone */ } }
+    const stop = () => { try { process.kill(-child.pid, 'SIGTERM') } catch { } }
     const timer = timeoutMs ? setTimeout(stop, timeoutMs) : null
     signal?.addEventListener('abort', stop, { once: true })
     child.stdout.on('data', (chunk) => {
@@ -65,7 +57,6 @@ export function run(argv, { signal, timeoutMs, onStdoutLine, cwd, env, input } =
   })
 }
 
-/** One stdout line as a JSON object, or null for anything else (a command may print other text). */
 export function parseLine(line) {
   try {
     const event = JSON.parse(line)
@@ -75,5 +66,4 @@ export function parseLine(line) {
   }
 }
 
-/** The last non-empty line of a text: a failing command's message. */
 export const lastLine = text => text.trim().split('\n').filter(Boolean).pop() ?? ''

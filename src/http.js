@@ -1,38 +1,3 @@
-/**
- * The plugin's routes on DSH's web server, all under /media-hub:
- *
- *   GET    /media-hub/web/<build>/<file>       the page's browser modules and styles (src/web-files.js), only as the build on disk
- *   GET    /media-hub/media/<room>/<i>/<file>  an episode (Range), or an HLS playlist and its segments
- *   GET    /media-hub/subs/<room>/<i>/<n>.vtt  a subtitle track
- *   GET    /media-hub/covers/<key>             a picture: a work's cover, a show's poster, a room's frame (src/covers.js)
- *   GET    /media-hub/api/rooms                open rooms
- *   DELETE /media-hub/api/rooms/<id>           close a room
- *   POST   /media-hub/api/rooms/<id>/together  open a room someone watches alone to others
- *   GET    /media-hub/api/rooms/<id>/danmaku/<i>   { items: [{ time, text, likes }], at }: a room item's danmaku
- *   GET    /media-hub/api/rooms/<id>/comments[?cursor=]   { total, items, next, at }: the comments on a room's work
- *   POST   /media-hub/api/rooms/<id>/quality   { quality }: fetch the show in another quality from the next episode
- *   GET    /media-hub/api/rooms/<id>/work      the details of the work a room's show came from:
- *   GET    /media-hub/api/library              shows, sizes, free space
- *   GET    /media-hub/api/library/episodes?path=
- *   DELETE /media-hub/api/library?path=[&episode=][&by=]   delete a show or one episode
- *   POST   /media-hub/api/library/rename|keep|countdown|retry|cancel   { path, name?, by? }
- *   POST   /media-hub/api/follow               { source, id, follow }: follow a work (an empty show when it is new), or stop
- *   POST   /media-hub/api/library/seen         { path }: the news of a followed show (new season, new episodes) was seen
- *   POST   /media-hub/api/library/pin           { path, pinned, by? }: keep the whole show offline, or back to the rolling cache
- *   GET    /media-hub/api/settings             { label, presence }: the sidebar entry's configured name, which parts of Watching show
- *   GET    /media-hub/api/locales              { <tag>: { <key>: text } }: the page's words, one table per locale/<tag>.json
- *   GET    /media-hub/api/sources              searchable sources, their kinds (with media) and filters
- *   GET    /media-hub/api/trending?source=&kind=   { trending: [{ source, at, lists }], loading }: what the sources put forward, from the saved copy (asked again in the background when old); source `all` merges every source with the kind
- *   GET    /media-hub/api/search?source=&q=&kind=[&offset=][&language=&format=&yearFrom=&yearTo=&maxMb=]   { results, next, failed? }; source `all` asks every source with the kind
- *   WS     /media-hub/ws?room=<id>             the room's sync channel (src/hub.js)
- *
- * Every request passes `connection.admit`, the check DSH applies to its own
- * API (Host/Origin fence, then the signed browser cookie), and must come
- * from an owner: every browser DSH's login lets in. What acts for a person
- * (looking up and fetching a work, opening a room, the shelf) lives under
- * DSH's own /api instead, where the sign-in plugin says who is asking
- * (src/person-routes.js, src/shelf-routes.js).
- */
 import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path'
@@ -68,14 +33,9 @@ const MEDIA_TYPES = Object.freeze({
 
 const WEB_TYPES = Object.freeze({ '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' })
 
-/** How long a request for a build the Host has not seen waits for an install still writing it (the browser half can arrive first). */
 export const BUILD_WRITE_MS = 10_000
 const BUILD_LOOK_MS = 100
 
-/**
- * One of the page's files, only as the build its address names: a build that was replaced is gone (404), so a page
- * left open across an update never gets new bytes under an old address. Bytes served are that build's for good.
- */
 async function sendWebFile(res, builds, build, name) {
   const file = webFile(name)
   if (file === undefined) return sendText(res, 404, 'Not found.')
@@ -88,10 +48,6 @@ async function sendWebFile(res, builds, build, name) {
   res.writeHead(200, { ...SECURITY_HEADERS, 'cache-control': 'private, max-age=31536000, immutable', 'content-type': WEB_TYPES[extname(file)], 'content-length': body.length }).end(body)
 }
 
-/**
- * Admit one request as the owner.
- * @returns {{ ok: true } | { ok: false, status: 401 | 403 }}
- */
 export function admitOwner(connection, request) {
   const admission = connection.admit(request)
   if ('rejection' in admission) return { ok: false, status: admission.rejection }
@@ -99,10 +55,6 @@ export function admitOwner(connection, request) {
   return { ok: true }
 }
 
-/**
- * One byte window from a Range header, or why not.
- * @returns {{ kind: 'absent' } | { kind: 'window', start: number, end: number } | { kind: 'unsatisfiable' }}
- */
 export function resolveRange(header, size) {
   if (typeof header !== 'string' || header.trim() === '') return { kind: 'absent' }
   const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim())
@@ -119,10 +71,6 @@ export function resolveRange(header, size) {
   return { kind: 'window', start, end }
 }
 
-/**
- * What to send of a file of `size` bytes for a Range header: the status, the bytes and their headers.
- * @returns {{ status: 416, headers: object } | { status: 200 | 206, start: number, end: number, headers: object }}
- */
 export function rangePlan(header, size) {
   const range = resolveRange(header, size)
   if (range.kind === 'unsatisfiable') return { status: 416, headers: { 'content-range': `bytes */${size}` } }
@@ -132,7 +80,6 @@ export function rangePlan(header, size) {
   return { status: range.kind === 'window' ? 206 : 200, start, end, headers }
 }
 
-/** Serve one file with Range support. */
 export async function sendFile(req, res, path, type = MEDIA_TYPES[extname(path).toLowerCase()] ?? 'application/octet-stream') {
   let info
   try {
@@ -162,7 +109,6 @@ export function sendJson(res, status, value) {
   res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(body) }).end(body)
 }
 
-/** A path under `root` named by a relative URL path, or null when it would leave it. */
 export function within(root, rel) {
   const target = resolve(root, rel)
   const back = relative(root, target)
@@ -172,10 +118,8 @@ export function within(root, rel) {
 
 const MAX_BODY = 64 * 1024
 
-/** Who did a library action, for the watch log (attribution only). */
 const byOf = body => (typeof body?.by === 'string' ? body.by.slice(0, 40) : null)
 
-/** Only the named fields of a request body. */
 export const pick = (body, keys) => Object.fromEntries(keys.filter(key => body?.[key] !== undefined).map(key => [key, body[key]]))
 
 async function readJson(req) {
@@ -193,10 +137,6 @@ async function readJson(req) {
   }
 }
 
-/**
- * The page's JSON API under /media-hub/api: method, path (a `:name` segment is a parameter) and the answer, sent as JSON.
- * Each answer gets the hub, the path's parameters, `query(name)`, `body()` (the JSON body) and the page's settings.
- */
 export const API = Object.freeze([
   ['GET', 'rooms', async ({ hub }) => ({ rooms: await hub.listRooms() })],
   ['GET', 'rooms/:room/work', ({ hub, params }) => hub.roomWork(params.room)],
@@ -225,7 +165,6 @@ export const API = Object.freeze([
   ['GET', 'search', ({ hub, query }) => hub.search(query('source'), query('q'), query('kind') || undefined, Math.max(0, Number.parseInt(query('offset'), 10) || 0), parseFilters(query))],
 ].map(([method, path, answer]) => ({ method, segments: path.split('/'), answer })))
 
-/** The API route for a method and the path's segments after `api`, with its parameters, or null. */
 function matchApi(method, parts) {
   for (const route of API) {
     if (route.method !== method || route.segments.length !== parts.length) continue
@@ -235,24 +174,12 @@ function matchApi(method, parts) {
   return null
 }
 
-/**
- * HTTP status for a service error code. A source that failed is 424 (the
- * request depended on a site that said no), never a gateway status: proxies
- * in front of DSH (Cloudflare among them) replace a 502's body with their own
- * page, and the page would lose the reason.
- */
 export const STATUS = Object.freeze({ points: 402, invalid: 400, empty: 400, not_found: 404, unsupported: 501, outside: 403, in_use: 409, exists: 409, no_space: 507, source_failed: 424, unavailable: 503 })
 
 export const statusOf = error => error?.status ?? STATUS[error?.code] ?? 500
 
-/** The JSON body of a failed request: its code, the reason a page has words for, and a message for logs and the tool. */
 export const errorBody = error => ({ error: { code: error?.code ?? 'error', ...(error?.reason ? { reason: error.reason } : {}), ...(error?.points ? { points: error.points } : {}), message: error?.message ?? String(error) } })
 
-/**
- * The HTTP handler for everything under /media-hub.
- * @param {{ connection: object, service: () => object | undefined }} options - `service` answers the running room service;
- *   `builds` the build of the page's files on disk (src/web-files.js)
- */
 export function createHandler({ connection, service, settings = () => ({ label: '', presence: {} }), localeDir = LOCALE_DIR, builds = createBuildWatch(), logger }) {
   return async (req, res) => {
     const admitted = admitOwner(connection, req)
@@ -302,7 +229,6 @@ export function createHandler({ connection, service, settings = () => ({ label: 
   }
 }
 
-/** Refuse an upgrade before any WebSocket handshake. */
 export function refuseUpgrade(socket, status) {
   const text = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found' }[status] ?? 'Error'
   socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)

@@ -1,19 +1,3 @@
-/**
- * Discover: pick a source (All sources, every configured one, then Link for
- * pasting the address of a video or playlist on any site yt-dlp reads), under
- * it that source's own categories, then search; Link looks the address up
- * and shows it as one result. Book categories add a filter row (language, format, years, size).
- * Before any search the area below shows what the sources put forward and the
- * recommender's picks for the category (web/feed-view.js). Results are cards: a show or audiobook (web/result-card.js) is watched
- * together right away, saved to the library (the episodes being watched and
- * the next few are kept on disk), or downloaded whole to keep offline; a
- * book (web/books-view.js) is downloaded in a format onto the person's shelf.
- *
- * The source and category come from the URL (web/nav.js) and are
- * remembered per browser. Only the newest search or category click may show
- * its results: an older answer that arrives late is dropped, and the results
- * area shows a loading state until the newest one answers.
- */
 import { BookCard, BookFilters } from './books-view.js'
 import { browserStorage, isWebAddress, pickKind, pickSource, readMemory, remember, takesUrl, withAll } from './nav.js'
 import { DiscoverFeed } from './feed-view.js'
@@ -34,7 +18,6 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
   const [sort, setSort] = React.useState('default')
   const [more, setMore] = React.useState(false)
   const [filters, setFilters] = React.useState({ language: '', format: '', yearFrom: '', yearTo: '', maxMb: '' })
-  /** The newest request: its number and abort controller; every older answer is dropped. */
   const latest = React.useRef({ id: 0, controller: null, key: null })
 
   React.useEffect(() => {
@@ -50,10 +33,8 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
   const kind = source === null ? null : pickKind(source, nav.kind, memory.kinds[source.id])
   const isLink = takesUrl(source)
   const isBook = (kindId, from = source) => from?.kinds.find(k => k.id === kindId)?.media === 'book'
-  /** A request for the source on screen is on its way. */
   const searching = loading !== null && loading.source === source?.id
 
-  // The URL shows what is picked, even when it fell back to the remembered or first choice.
   React.useEffect(() => {
     if (source === null) return
     if (nav.source !== source.id || nav.kind !== kind) onNav({ source: source.id, kind, work: nav.source === source.id ? nav.work : null }, { replace: true })
@@ -65,7 +46,6 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
     if (q === '' || nextSource === null) return undefined
     const filtering = isBook(nextKind, nextSource) ? Object.fromEntries(Object.entries(nextFilters).filter(([, value]) => value !== '')) : {}
     const key = `${nextSource.id}|${nextKind}|${q}|${JSON.stringify(filtering)}`
-    // The same question already on its way or on screen: nothing new to ask.
     if (from === 'pick' && latest.current.key === key) return undefined
     latest.current.controller?.abort()
     const request = { id: latest.current.id + 1, controller: new AbortController(), key }
@@ -88,12 +68,10 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
       latest.current.key = null
       return setError(answer.error)
     }
-    // Link's answer is the one work at that address.
     setResults({ source: nextSource, kind: nextKind, items: link ? [answer] : answer.results, next: link ? null : (answer.next ?? null), query: q, failed: answer.failed ?? [], filtering })
     return undefined
   }
 
-  /** The next page of the same search, added below; a page with nothing new ends the list. */
   const loadMore = async () => {
     if (results === null || results.next === null || more) return
     setMore(true)
@@ -127,7 +105,6 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
   const type = (value) => {
     setText(value)
     if (value === '') setResults(null)
-    // A web address pasted into a source's search box belongs to Link.
     else if (!isLink && isWebAddress(value)) {
       const link = sources.find(takesUrl)
       if (link !== undefined) onNav({ source: link.id, kind: null, work: null })
@@ -189,7 +166,6 @@ export function DiscoverView({ t, nav, onNav, onOpen, onSaved, onBack }) {
     !searching && shown && results.next !== null && h('button', { type: 'button', className: 'vsync-btn vsync-more', disabled: more, onClick: loadMore }, more ? h(Spinner) : null, t('search.more'))))
 }
 
-/** One work opened from a related list: its card with the details open (their related works, one level), and a way back. */
 function FocusedWork({ t, source, id, onOpen, onSaved, onFocus, onBack }) {
   const [work, setWork] = React.useState(null)
   React.useEffect(() => {
