@@ -73,8 +73,8 @@ export function apply(ctx, config) {
     })
     const disposeUpgrade = ctx.webServer.registerUpgrade({
       path: WS_PATH,
-      handler(req, socket, head) {
-        const admitted = admitOwner(ctx.connection, req)
+      handler(req, socket, head, peer) {
+        const admitted = admitOwner(ctx.connection, req, peer)
         if (!admitted.ok) return refuseUpgrade(socket, admitted.status)
         const room = new URL(req.url ?? '/', 'http://media-hub.invalid').searchParams.get('room')
         if (current === undefined || room === null || !ROOM_ID.test(room)) return refuseUpgrade(socket, room === null ? 400 : 404)

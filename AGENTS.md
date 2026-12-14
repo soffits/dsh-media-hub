@@ -22,7 +22,7 @@ A DeepSeek Harness (DSH) media hub (formerly Video Sync): search shows, novels, 
 - Opening a room, episode changes, seeks and stalls go through the ready gate (`src/room.js`): the clock holds until every connected viewer reports ready, then starts at a server time slightly ahead.
 - Drift: under 0.3 s ignore, 0.3 to 2 s nudge the playback rate by about 5 %, over 2 s seek.
 - The sync channel is the plugin's own WebSocket, separate from the Web UI's connection, so a Web UI reconnect does not touch playback. A dropped socket never stops local playback; the next state snapshot resyncs.
-- Only browsers DSH admits (`connection.admit`, owner principal) reach any route. Display names are attribution, not authorization.
+- Only browsers DSH admits (the Peer DSH 0.3 passes, or `connection.admit` on 0.2; owner principal) reach any route. Display names are attribution, not authorization.
 - Nothing from a site reaches the browser directly: media and pictures are served by DSH, and what the hub fetches itself takes the route the `proxies` setting gives its host, failing closed.
 - Media delivery is behind `src/delivery.js`; the default serves from the DSH origin. Other deliveries (object storage with signed links) plug in there.
 
