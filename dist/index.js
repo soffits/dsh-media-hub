@@ -12393,8 +12393,13 @@ async function sendWebFile(res, builds, build, name2) {
   if (body2 === null || builds.current() !== build) return sendText(res, 404, "Not found.");
   res.writeHead(200, { ...SECURITY_HEADERS, "cache-control": "private, max-age=31536000, immutable", "content-type": WEB_TYPES[extname5(file)], "content-length": body2.length }).end(body2);
 }
-function admitOwner(connection, request) {
-  const admission = connection.admit(request);
+function admit(connection, request, peer) {
+  if (peer !== void 0) return { peer };
+  if (typeof connection.requestRejection === "function") return connection.admit(request);
+  return { rejection: 401 };
+}
+function admitOwner(connection, request, peer) {
+  const admission = admit(connection, request, peer);
   if ("rejection" in admission) return { ok: false, status: admission.rejection };
   if (admission.peer?.principal?.kind !== "owner") return { ok: false, status: 403 };
   return { ok: true };
@@ -12521,8 +12526,8 @@ var STATUS = Object.freeze({ points: 402, invalid: 400, empty: 400, not_found: 4
 var statusOf = (error) => error?.status ?? STATUS[error?.code] ?? 500;
 var errorBody = (error) => ({ error: { code: error?.code ?? "error", ...error?.reason ? { reason: error.reason } : {}, ...error?.points ? { points: error.points } : {}, message: error?.message ?? String(error) } });
 function createHandler({ connection, service, settings = () => ({ label: "", presence: {} }), localeDir = LOCALE_DIR, builds = createBuildWatch(), logger }) {
-  return async (req, res) => {
-    const admitted = admitOwner(connection, req);
+  return async (req, res, peer) => {
+    const admitted = admitOwner(connection, req, peer);
     if (!admitted.ok) return sendText(res, admitted.status, admitted.status === 401 ? "Sign in to DSH first." : "Forbidden.");
     const url = new URL(req.url ?? "/", "http://media-hub.invalid");
     const hub = service();
@@ -15751,8 +15756,8 @@ function apply(ctx, config) {
     });
     const disposeUpgrade = ctx.webServer.registerUpgrade({
       path: WS_PATH,
-      handler(req, socket, head) {
-        const admitted = admitOwner(ctx.connection, req);
+      handler(req, socket, head, peer) {
+        const admitted = admitOwner(ctx.connection, req, peer);
         if (!admitted.ok) return refuseUpgrade(socket, admitted.status);
         const room = new URL(req.url ?? "/", "http://media-hub.invalid").searchParams.get("room");
         if (current === void 0 || room === null || !ROOM_ID.test(room)) return refuseUpgrade(socket, room === null ? 400 : 404);

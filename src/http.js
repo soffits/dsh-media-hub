@@ -48,8 +48,14 @@ async function sendWebFile(res, builds, build, name) {
   res.writeHead(200, { ...SECURITY_HEADERS, 'cache-control': 'private, max-age=31536000, immutable', 'content-type': WEB_TYPES[extname(file)], 'content-length': body.length }).end(body)
 }
 
-export function admitOwner(connection, request) {
-  const admission = connection.admit(request)
+function admit(connection, request, peer) {
+  if (peer !== undefined) return { peer }
+  if (typeof connection.requestRejection === 'function') return connection.admit(request)
+  return { rejection: 401 }
+}
+
+export function admitOwner(connection, request, peer) {
+  const admission = admit(connection, request, peer)
   if ('rejection' in admission) return { ok: false, status: admission.rejection }
   if (admission.peer?.principal?.kind !== 'owner') return { ok: false, status: 403 }
   return { ok: true }
@@ -181,8 +187,8 @@ export const statusOf = error => error?.status ?? STATUS[error?.code] ?? 500
 export const errorBody = error => ({ error: { code: error?.code ?? 'error', ...(error?.reason ? { reason: error.reason } : {}), ...(error?.points ? { points: error.points } : {}), message: error?.message ?? String(error) } })
 
 export function createHandler({ connection, service, settings = () => ({ label: '', presence: {} }), localeDir = LOCALE_DIR, builds = createBuildWatch(), logger }) {
-  return async (req, res) => {
-    const admitted = admitOwner(connection, req)
+  return async (req, res, peer) => {
+    const admitted = admitOwner(connection, req, peer)
     if (!admitted.ok) return sendText(res, admitted.status, admitted.status === 401 ? 'Sign in to DSH first.' : 'Forbidden.')
     const url = new URL(req.url ?? '/', 'http://media-hub.invalid')
     const hub = service()

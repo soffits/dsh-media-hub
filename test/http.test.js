@@ -63,6 +63,23 @@ test('media is served only to admitted owners, with Range support', async (t) =>
   assert.equal((await get('media/other/0/ep1.mp4')).status, 404)
 })
 
+test('on DSH 0.3 media goes to the owner Peer DSH hands over, without asking the connection', async (t) => {
+  const dir = tempDir()
+  const file = join(dir, 'ep1.mp4')
+  writeFileSync(file, Buffer.from('0123456789'))
+  const service = { mediaFile: () => ({ file, kind: 'file' }) }
+  const connection = { admit() { throw new Error('admit needs connection.authentication') } }
+  const peers = { ok: { principal: { kind: 'owner' } }, guest: { principal: { kind: 'guest' } } }
+  const handler = createHandler({ connection, service: () => service })
+  const server = createServer((req, res) => handler(req, res, peers[req.headers.cookie]))
+  await new Promise(done => server.listen(0, '127.0.0.1', done))
+  t.after(() => server.close())
+  const get = cookie => fetch(`http://127.0.0.1:${server.address().port}/media-hub/media/room1/0/ep1.mp4`, { headers: { cookie } })
+  assert.equal((await get('ok')).status, 200)
+  assert.equal((await get('guest')).status, 403)
+  assert.equal((await get('')).status, 401)
+})
+
 test('HLS segments resolve next to their playlist and cannot leave its folder', async (t) => {
   const dir = tempDir()
   mkdirSync(join(dir, 'show', 'seg'), { recursive: true })

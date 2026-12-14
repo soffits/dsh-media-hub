@@ -38,6 +38,7 @@ export function makeVideo(path, { seconds = 2, faststart = true, codec = 'libx26
 }
 
 export const fakeConnection = {
+  requestRejection() {},
   admit(request) {
     if (request.headers.cookie === 'ok') return { peer: { principal: { kind: 'owner' } } }
     if (request.headers.cookie === 'guest') return { peer: { principal: { kind: 'guest' } } }
