@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 - Runs on DSH 0.3 as well as 0.2.2 (`engines.dsh` now says so). DSH 0.3 checks the sign-in itself and hands each route the signed-in Peer; `connection.admit` no longer works there, so every `/media-hub/` request answered 400 and room sockets were refused. The routes and the room socket now take the Peer DSH passes and stay owner-only, with the same answers as before.
 
