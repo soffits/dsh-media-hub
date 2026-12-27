@@ -9036,29 +9036,16 @@ function createNotices({ settleMs = 0, spacingMs = 0 } = {}) {
     }
   }
   return {
-    /**
-     * Something of kind `what` changed, for `scope` (omit for everyone).
-     * @param {string} what
-     * @param {string} [scope]
-     */
     notify(what, scope) {
       pending.push({ what, scope });
       if (timer !== void 0) return;
       timer = setTimeout(flush, Math.max(settleMs, lastAt + spacingMs - Date.now()));
     },
-    /**
-     * Hear batches of kinds (`send(['library', 'rooms'])`), only for the scopes `accepts` takes
-     * (omit it to hear every scope).
-     * @param {(what: string[]) => void} send
-     * @param {(scope: string) => boolean} [accepts]
-     * @returns {() => void} stop listening
-     */
     listen(send, accepts) {
       const listener = { send, accepts };
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    /** Drop every listener and anything pending (the plugin is going away). */
     close() {
       clearTimeout(timer);
       timer = void 0;
@@ -9133,7 +9120,6 @@ function createEventStreams({ heartbeatMs = 25e3, headers = {} } = {}) {
   }
   return {
     respond,
-    /** End every open stream (the plugin is going away). */
     close() {
       for (const end of [...open5]) end();
     }

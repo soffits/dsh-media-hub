@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+
+- Runs on DSH 0.4 as well: `engines.dsh` now ends below 0.5.0 (it ended below 0.4.0, which made DSH 0.4 refuse the plugin). Checked on 0.4.0-rc.1. Needs @soffits/dsh-plugin-sdk 0.7.0, the first that runs on DSH 0.4.
+- The loading dot and the scores use DSH's own warning colour; the name they used before does not exist, so they always fell back to a fixed one.
+
 ## 0.18.0
 
 - Runs on DSH 0.3 as well as 0.2.2 (`engines.dsh` now says so). DSH 0.3 checks the sign-in itself and hands each route the signed-in Peer; `connection.admit` no longer works there, so every `/media-hub/` request answered 400 and room sockets were refused. The routes and the room socket now take the Peer DSH passes and stay owner-only, with the same answers as before.
