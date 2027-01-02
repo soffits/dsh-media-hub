@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.2
 
 - Bundled `ws` 8.23.4 (fixes crash and memory bugs in the room sockets' library), hls.js 1.7.5 and schemastery 3.21.0.
 
