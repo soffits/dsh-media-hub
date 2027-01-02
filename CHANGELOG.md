@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bundled `ws` 8.23.4 (fixes crash and memory bugs in the room sockets' library), hls.js 1.7.5 and schemastery 3.21.0.
+
 ## 0.18.1
 
 - Runs on DSH 0.4 as well: `engines.dsh` now ends below 0.5.0 (it ended below 0.4.0, which made DSH 0.4 refuse the plugin). Checked on 0.4.0-rc.1. Needs @soffits/dsh-plugin-sdk 0.7.0, the first that runs on DSH 0.4.

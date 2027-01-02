@@ -9,7 +9,7 @@ window.__ModuleLoader__.load({
     const PANEL = 'dsh-media-hub'
     const STYLE_ID = 'dsh-media-hub'
     const LINK_PARAMS = ['media-room', 'videosync']
-    const BUILD = "4bf5d4c72620"
+    const BUILD = "a24fbc362960"
     const web = name => new URL(`media-hub/web/${BUILD}/${name}`, document.baseURI).href
 
     const HANDOVER = Symbol.for('@soffits/dsh-media-hub: hand-over')

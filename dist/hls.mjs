@@ -962,15 +962,15 @@ function _objectWithoutPropertiesLoose(r, e) {
   }
   return t;
 }
-function _toPrimitive(t, r) {
+function _toPrimitive(t, e) {
   if ("object" != typeof t || !t) return t;
-  var e = t[Symbol.toPrimitive];
-  if (void 0 !== e) {
-    var i = e.call(t, r);
+  var r;
+  if ("undefined" != typeof Symbol && void 0 !== (r = t[Symbol.toPrimitive])) {
+    var i = r.call(t, e);
     if ("object" != typeof i) return i;
     throw new TypeError("@@toPrimitive must return a primitive value.");
   }
-  return ("string" === r ? String : Number)(t);
+  return ("string" === e ? String : Number)(t);
 }
 function _toPropertyKey(t) {
   var i = _toPrimitive(t, "string");
@@ -1222,7 +1222,7 @@ function enableLogs(debugConfig, context, id) {
     // Some browsers don't allow to use bind on console object anyway
     // fallback to default if needed
     try {
-      newLogger.log(`Debug logs enabled for "${context}" in hls.js version ${"1.7.4"}`);
+      newLogger.log(`Debug logs enabled for "${context}" in hls.js version ${"1.7.5"}`);
     } catch (e) {
       /* log fn threw an exception. All logger methods are no-ops. */
       return createLogger();
@@ -6857,6 +6857,13 @@ class BufferController extends Logger {
       }
       this.hls.resumeBuffering();
     };
+    this.updateDurationSync = () => {
+      const durationAndRange = this.getDurationAndRange();
+      if (!durationAndRange) {
+        return;
+      }
+      this.updateMediaSource(durationAndRange);
+    };
     // Keep as arrow functions so that we can directly reference these functions directly as event listeners
     this._onMediaSourceOpen = e => {
       const {
@@ -6973,6 +6980,8 @@ class BufferController extends Logger {
     this._onStartStreaming = this._onEndStreaming = null;
     // @ts-ignore
     this._onMediaEmptied = this._onMediaError = null;
+    // @ts-ignore
+    this.updateDurationSync = null;
   }
   registerListeners() {
     const {
@@ -7842,7 +7851,6 @@ transfer tracks: ${stringify(transferredTracks, (key, value) => key === 'initSeg
     }
     this.blockBuffers(onUnblocked, buffersAppendedTo).catch(error => {
       this.warn(`Fragment buffered callback ${error.message}`);
-      this.stepOperationQueue(this.sourceBufferTypes);
     });
   }
   onFragChanged(event, data) {
@@ -7973,13 +7981,7 @@ transfer tracks: ${stringify(transferredTracks, (key, value) => key === 'initSeg
     this.updateDuration();
   }
   updateDuration() {
-    this.blockUntilOpen(() => {
-      const durationAndRange = this.getDurationAndRange();
-      if (!durationAndRange) {
-        return;
-      }
-      this.updateMediaSource(durationAndRange);
-    });
+    this.blockUntilOpen(this.updateDurationSync);
   }
   onError(event, data) {
     if (data.details === ErrorDetails.BUFFER_APPEND_ERROR && data.frag) {
@@ -8399,6 +8401,11 @@ transfer tracks: ${stringify(transferredTracks, (key, value) => key === 'initSeg
         this.trackSourceBuffer(type, track);
       }
     }
+    try {
+      this.updateDurationSync();
+    } catch (err) {
+      this.warn(`Update duration sync`, err);
+    }
     this.bufferCreated();
   }
   clearBufferAppendTimeoutId(track) {
@@ -8626,7 +8633,6 @@ transfer tracks: ${stringify(transferredTracks, (key, value) => key === 'initSeg
     if (this.isUpdating() || this.isQueued()) {
       this.blockBuffers(callback).catch(error => {
         this.warn(`SourceBuffer blocked callback ${error}`);
-        this.stepOperationQueue(this.sourceBufferTypes);
       });
     } else {
       try {
@@ -8669,14 +8675,18 @@ transfer tracks: ${stringify(transferredTracks, (key, value) => key === 'initSeg
     } = this;
     const audioAlreadyBlocked = bufferNames.length === 2 && this.isAudioBlocking();
     // logger.debug(`[buffer-controller]: Blocking ${buffers} SourceBuffer`);
-    const blockingOperations = audioAlreadyBlocked ? [this.appendBlocker('video')] : bufferNames.map(type => this.appendBlocker(type));
+    const blockedNames = audioAlreadyBlocked ? ['video'] : bufferNames;
+    const blockingOperations = blockedNames.map(type => this.appendBlocker(type));
     return Promise.all(blockingOperations).then(result => {
       if (operationQueue !== this.operationQueue) {
         return;
       }
       // logger.debug(`[buffer-controller]: Blocking operation resolved; unblocking ${buffers} SourceBuffer`);
-      onUnblocked();
-      this.stepOperationQueue(this.sourceBufferTypes);
+      try {
+        onUnblocked();
+      } finally {
+        this.stepOperationQueue(blockedNames);
+      }
     });
   }
   stepOperationQueue(bufferNames) {
@@ -8953,8 +8963,9 @@ class FragmentTracker {
       // Flush forward buffer in Chrome when PTS overlap detected
       // Workaround https://github.com/video-dev/hls.js/issues/6777 (https://issues.chromium.org/u/1/issues/336839131)
       if (appendedFrag && appendedFrag !== frag && userAgentChromeVersion()) {
-        const endPTS = appendedFrag.endPTS;
-        const otherStartPTS = frag.startPTS;
+        var _appendedFrag$element, _frag$elementaryStrea;
+        const endPTS = (_appendedFrag$element = appendedFrag.elementaryStreams.video) == null ? void 0 : _appendedFrag$element.endPTS;
+        const otherStartPTS = (_frag$elementaryStrea = frag.elementaryStreams.video) == null ? void 0 : _frag$elementaryStrea.startPTS;
         if (endPTS && otherStartPTS && fragmentEntity.range.video) {
           const diff = otherStartPTS - endPTS;
           // overlap is no more than 1/10s
@@ -12573,7 +12584,7 @@ class BaseStreamController extends TaskLoop {
           // if the seek position is outside the current fragment range
           if (beforeFragment || pastFragment) {
             // Only abort an active fragment load if the seek is past the fragment or the fragment isn't nearly downloaded
-            if (fragCurrent.loader && (pastFragment || !this.isFragmentNearlyDownloaded(fragCurrent))) {
+            if ((fragCurrent.loader || fragCurrent.type === PlaylistLevelType.SUBTITLE) && (pastFragment || !this.isFragmentNearlyDownloaded(fragCurrent))) {
               this.log(`Cancelling fragment load for seek (sn: ${fragCurrent.sn}) - ${beforeFragment ? 'backward' : 'forward'} seek`);
               fragCurrent.abortRequests();
               this.resetLoadingState();
@@ -13531,7 +13542,7 @@ class BaseStreamController extends TaskLoop {
     // Workaround flaw in getting forward buffer when maxBufferHole is smaller than gap at current pos
     if (bufferInfo.len === 0 && bufferInfo.nextStart !== undefined) {
       const bufferedFragAtPos = this.fragmentTracker.getBufferedFrag(pos, type);
-      if (bufferedFragAtPos && (bufferInfo.nextStart <= bufferedFragAtPos.end || bufferedFragAtPos.gap)) {
+      if (bufferedFragAtPos && (bufferedFragAtPos.gap || bufferInfo.nextStart <= bufferedFragAtPos.end && this.fragmentTracker.getState(bufferedFragAtPos) !== FragmentState.PARTIAL)) {
         const gapDuration = Math.max(Math.min(bufferInfo.nextStart, bufferedFragAtPos.end) - pos, maxBufferHole);
         return BufferHelper.bufferInfo(bufferable, pos, gapDuration);
       }
@@ -13830,8 +13841,9 @@ class BaseStreamController extends TaskLoop {
           }
         }
       }
-    } else {
-      // Find a new start fragment when fragPrevious is null
+    }
+    if (!frag) {
+      // Find a new start fragment when fragPrevious is null or yields no result
       const liveStart = this.hls.liveSyncPosition;
       if (liveStart !== null) {
         frag = this.getFragmentAtPosition(liveStart, this.bitrateTest ? levelDetails.fragmentEnd : levelDetails.edge, levelDetails);
@@ -14998,7 +15010,7 @@ function requireEventemitter3 () {
 var eventemitter3Exports = requireEventemitter3();
 var EventEmitter = /*@__PURE__*/getDefaultExportFromCjs(eventemitter3Exports);
 
-const version = "1.7.4";
+const version = "1.7.5";
 
 // ensure the worker ends up in the bundle
 // If the worker should not be included this gets aliased to empty.js
@@ -19044,6 +19056,13 @@ function toMsFromMpegTsClock(baseTime, round = false) {
 function toMpegTsClockFromTimescale(baseTime, srcScale = 1) {
   return toTimescaleFromBase(baseTime, MPEG_TS_CLOCK_FREQ_HZ, 1 / srcScale);
 }
+function copyTimestampOffsets(timestampOffsets) {
+  const copy = [];
+  for (const cc in timestampOffsets) {
+    copy[cc] = timestampOffsets[cc];
+  }
+  return copy;
+}
 function timestampToString(timestamp) {
   const {
     baseTime,
@@ -20088,7 +20107,7 @@ class PassThroughRemuxer extends Logger {
     this.initTracks = tracks;
   }
   remux(audioTrack, videoTrack, id3Track, textTrack, timeOffset, accurateTimeOffset, flush, playlistType, chunkMeta, parsedInitData, parsedSampleData) {
-    var _initData, _initData2;
+    var _initData, _initData2, _baseOffsetSamples$pt;
     let {
       initPTS,
       lastEndTime
@@ -20254,12 +20273,16 @@ class PassThroughRemuxer extends Logger {
     // A later chunk of the same segment (progressive loading) keeps the initPTS checked on the segment's first
     // chunk. Checking it again against the segment start (timeOffset) would remap every chunk to that start.
     const continuesSegment = !!initPTS && chunkMeta.id > 1;
-    if (!continuesSegment && (accurateTimeOffset || !initPTS) && (isInvalidInitPts(initPTS, decodeTime, timeOffset, duration) || timescale !== initPTS.timescale)) {
+    // The append window starts at presentation time zero. B-frames can have
+    // negative decode timestamps while remaining inside the window.
+    const presentationTime = ((_baseOffsetSamples$pt = baseOffsetSamples.ptsMin) != null ? _baseOffsetSamples$pt : baseOffsetSamples.start) / timescale;
+    const startsBeforeWindow = !!initPTS && presentationTime < initPTS.baseTime / initPTS.timescale;
+    if (!continuesSegment && (accurateTimeOffset || !initPTS) && (isInvalidInitPts(initPTS, decodeTime, timeOffset, duration) || startsBeforeWindow || timescale !== initPTS.timescale)) {
       let detectedDrift = false;
       const trackType = syncOnAudio ? 'audio' : 'video';
       if (initPTS) {
         const driftEstimate = timeOffset !== 0 ? decodeTime / timeOffset : 1 + decodeTime / 1;
-        detectedDrift = decodeTime >= 0 && Math.abs(1 - driftEstimate) < 0.001;
+        detectedDrift = !startsBeforeWindow && decodeTime >= 0 && Math.abs(1 - driftEstimate) < 0.001;
         this.log(`${trackType} timestamps in track ${trackId} at playlist time: ${accurateTimeOffset ? '' : '~'}${timeOffset} maps to ${decodeTime} with initPTS: ${initPTS.baseTime / initPTS.timescale} (${baseTime / timescale - initPTS.baseTime / initPTS.timescale}s diff) (${type}) drift estimate: ${driftEstimate} ${detectedDrift ? '(ignoring drift)' : 'remapping timestamps (initPTS)'}`);
       }
       if (!detectedDrift) {
@@ -20335,8 +20358,8 @@ class PassThroughRemuxer extends Logger {
       track.dropped = firstKeyFrame === 0 || isVideoContiguous ? 0 : independent ? firstKeyFrame : videoSampleCount;
       track.independent = independent;
       track.firstKeyFrame = firstKeyFrame;
-      if (independent && videoSampleTimestamps.keyFrameStart) {
-        track.firstKeyFramePTS = (videoSampleTimestamps.keyFrameStart - initPTS.baseTime) / initPTS.timescale;
+      if (independent && videoSampleTimestamps.keyFrameStart !== undefined) {
+        track.firstKeyFramePTS = videoSampleTimestamps.keyFrameStart / videoSampleTimestamps.timescale - initPTS.baseTime / initPTS.timescale;
       }
       if (!isVideoContiguous) {
         result.independent = independent;
@@ -21543,6 +21566,9 @@ class AudioStreamController extends BaseStreamController {
     this.trackId = -1;
   }
   onLevelLoaded(event, data) {
+    if (data.details.deltaUpdateFailed) {
+      return;
+    }
     this.mainDetails = data.details;
     const cachedTrackLoadedData = this.cachedTrackLoadedData;
     if (cachedTrackLoadedData) {
@@ -26892,10 +26918,7 @@ class EMEController extends Logger {
           fatal: false,
           error: new Error(`Could not remove session: ${error}`)
         });
-      }).then(() => mediaKeysSession.close()).then(() => mediaKeysSession.closed)
-      // .then((reason: MediaKeySessionClosedReason) => {
-      // "closed-by-application" | "hardware-context-reset" | "internal-error" | "release-acknowledged" | "resource-evicted";
-      .catch(error => {
+      }).then(() => mediaKeysSession.close()).catch(error => {
         this.log(`Could not close session: ${error}`);
         if (!this.hls) return;
         this.hls.trigger(Events.ERROR, {
@@ -28778,6 +28801,7 @@ class GapController extends TaskLoop {
   }
   onMediaAttached(event, data) {
     this.setInterval(TICK_INTERVAL$2);
+    this.skipRetry = this.nudgeRetry = 0;
     this.mediaSource = data.mediaSource;
     const media = this.media = data.media;
     addEventListener(media, 'playing', this.onMediaPlaying);
@@ -29210,6 +29234,10 @@ class GapController extends TaskLoop {
         } = config;
         const fatal = ++this.skipRetry > nudgeMaxRetry;
         const targetTime = Math.max(startTime, currentTime) + skipBufferHolePadding;
+        if (fatal && this.skipRetry > nudgeMaxRetry + 1) {
+          // Fatal error already reported for this stall (skipRetry is reset once the playhead moves)
+          return targetTime;
+        }
         if (!fatal) {
           this.warn(`skipping hole, adjusting currentTime from ${currentTime} to ${targetTime}`);
           this.moved = true;
@@ -29271,7 +29299,8 @@ class GapController extends TaskLoop {
         buffer: bufferInfo.len,
         bufferInfo
       });
-    } else {
+    } else if (nudgeRetry === config.nudgeMaxRetry) {
+      // Report the fatal error once per stall (nudgeRetry is reset once the playhead moves)
       const error = new Error(`Playhead still not moving while enough data buffered @${currentTime} after ${config.nudgeMaxRetry} nudges`);
       this.error(error.message);
       hls.trigger(Events.ERROR, {
@@ -30225,12 +30254,12 @@ class StreamController extends BaseStreamController {
     }
 
     // Remove timestamp mapping from sparse array for discontinuities no longer present
-    this.initPTS.some((t, i) => {
-      if (i >= newDetails.startCC) {
-        return true;
+    for (const cc in this.initPTS) {
+      if (+cc >= newDetails.startCC) {
+        break;
       }
-      delete this.initPTS[i];
-    });
+      delete this.initPTS[cc];
+    }
 
     // trigger handler right now
     this.tick();
@@ -30704,7 +30733,7 @@ class StreamController extends BaseStreamController {
           timescale,
           trackId
         };
-        const timestampOffsets = this.initPTS.slice(0);
+        const timestampOffsets = copyTimestampOffsets(this.initPTS);
         hls.trigger(Events.INIT_PTS_FOUND, {
           timestampOffsets,
           frag,
@@ -31032,7 +31061,7 @@ class IFrameStreamController extends StreamController {
     this.onMediaSeeking = () => {};
   }
   setInitPts(initPTS) {
-    this.initPTS = initPTS.slice();
+    this.initPTS = copyTimestampOffsets(initPTS);
   }
   loadMediaAt(time, options) {
     if (!this.hls) {
@@ -35425,21 +35454,21 @@ class SubtitleStreamController extends BaseStreamController {
     super.onMediaDetaching(event, data);
   }
   onLevelLoaded(event, data) {
+    if (data.details.deltaUpdateFailed) {
+      return;
+    }
     this.mainDetails = data.details;
   }
   onSubtitleFragProcessed(event, data) {
     var _this$tracksBuffered, _frag$level;
     const {
       frag,
-      part,
-      success
+      part
     } = data;
-    if (!success) {
-      return;
-    }
     const buffered = (_this$tracksBuffered = this.tracksBuffered)[_frag$level = frag.level] || (_this$tracksBuffered[_frag$level] = []);
-    if (!buffered) {
-      return;
+    if (!data.success) {
+      var _data$error;
+      this.warn(`Could not parse sn: ${frag.sn}${part ? ' p: ' + part.index : ''} cc: ${frag.cc} (${(_data$error = data.error) == null ? void 0 : _data$error.message})`);
     }
 
     // Create/update a buffered array matching the interface used by BufferHelper.bufferedInfo
@@ -35659,6 +35688,7 @@ class SubtitleStreamController extends BaseStreamController {
     const tstart = performance.now();
     this.decrypter.decrypt(new Uint8Array(payload), decryptData.key.buffer, decryptData.iv.buffer, getAesModeFromFullSegmentMethod(decryptData.method)).then(plaintext => {
       if (this.fragContextChanged(frag)) {
+        this.fragmentTracker.removeFragment(frag);
         return;
       }
       this.hls.trigger(Events.FRAG_DECRYPTED, {
@@ -35694,11 +35724,12 @@ class SubtitleStreamController extends BaseStreamController {
       }
       const {
         currentTrackId,
-        levels
+        levels,
+        mainDetails
       } = this;
       const track = levels[currentTrackId];
       const trackDetails = track == null ? void 0 : track.details;
-      if (!trackDetails || this.waitForLive(track) || this.waitForCdnTuneIn(trackDetails)) {
+      if (!mainDetails || !trackDetails || this.waitForLive(track) || this.waitForCdnTuneIn(trackDetails)) {
         this.startFragRequested = false;
         return;
       }
@@ -35729,6 +35760,9 @@ class SubtitleStreamController extends BaseStreamController {
         const prevFrag = trackDetails.fragments[curSNIdx - 1];
         if (frag.cc === (prevFrag == null ? void 0 : prevFrag.cc) && !((_trackDetails$partLis = trackDetails.partList) != null && _trackDetails$partLis.length) && this.fragmentTracker.getState(prevFrag) === FragmentState.NOT_LOADED) {
           frag = prevFrag;
+        }
+        if (frag.cc < mainDetails.startCC || frag.cc > mainDetails.endCC) {
+          return;
         }
       }
       this.loadFragment(frag, track, targetBufferTime);
@@ -36701,6 +36735,9 @@ class Cea608Channel {
     }
     this.logger.log(2, 'MIDROW: ' + stringify(styles));
     this.writeScreen.setPen(styles);
+    // Mid-row codes are spacing attributes: they take up one column and
+    // show as a space, as if a standard space (0x20) had been received.
+    this.insertChars([0x20]);
   }
   outputDataUpdate(dispatch = false) {
     const time = this.logger.time;
@@ -37151,6 +37188,7 @@ class TimelineController {
     hls.on(Events.FRAG_PARSING_USERDATA, this.onFragParsingUserdata, this);
     hls.on(Events.FRAG_DECRYPTED, this.onFragDecrypted, this);
     hls.on(Events.INIT_PTS_FOUND, this.onInitPtsFound, this);
+    hls.on(Events.LEVEL_UPDATED, this.onLevelUpdated, this);
     hls.on(Events.SUBTITLE_TRACKS_CLEARED, this.onSubtitleTracksCleared, this);
     hls.on(Events.BUFFER_APPENDED, this.onBufferAppended, this);
     hls.on(Events.BUFFER_FLUSHING, this.onBufferFlushing, this);
@@ -37169,6 +37207,7 @@ class TimelineController {
     hls.off(Events.FRAG_PARSING_USERDATA, this.onFragParsingUserdata, this);
     hls.off(Events.FRAG_DECRYPTED, this.onFragDecrypted, this);
     hls.off(Events.INIT_PTS_FOUND, this.onInitPtsFound, this);
+    hls.off(Events.LEVEL_UPDATED, this.onLevelUpdated, this);
     hls.off(Events.SUBTITLE_TRACKS_CLEARED, this.onSubtitleTracksCleared, this);
     hls.off(Events.BUFFER_APPENDED, this.onBufferAppended, this);
     hls.off(Events.BUFFER_FLUSHING, this.onBufferFlushing, this);
@@ -37241,19 +37280,34 @@ class TimelineController {
     // Due to asynchronous processing, initial PTS may arrive later than the first VTT fragments are loaded.
     // Parse any unparsed fragments upon receiving the initial PTS.
     if (unparsedFrags.length) {
-      this.unparsedFrags = [];
+      const waitingForMainPTSToParse = [];
       unparsedFrags.forEach(data => {
         if (this.initPTS[data.frag.cc]) {
           this.onFragLoaded(Events.FRAG_LOADED, data);
         } else {
-          this.hls.trigger(Events.SUBTITLE_FRAG_PROCESSED, {
-            success: false,
-            frag: data.frag,
-            part: null,
-            error: new Error('Subtitle discontinuity domain does not match main')
-          });
+          waitingForMainPTSToParse.push(data);
         }
       });
+      this.unparsedFrags = waitingForMainPTSToParse;
+    }
+  }
+  onLevelUpdated(event, {
+    details
+  }) {
+    const {
+      startCC
+    } = details;
+    const {
+      vttCCs
+    } = this;
+    if (this.unparsedFrags.length) {
+      this.unparsedFrags = this.unparsedFrags.filter(data => data.frag.cc >= startCC);
+    }
+    for (const key in vttCCs) {
+      const cc = parseInt(key);
+      if (cc < startCC) {
+        delete vttCCs[cc];
+      }
     }
   }
   createCaptionsTrack(trackName) {
@@ -37475,7 +37529,6 @@ class TimelineController {
         part
       });
     }, error => {
-      hls.logger.log(`Cannot parse IMSC1 (sn: ${frag.sn} @${frag.start}): ${error}`);
       hls.trigger(Events.SUBTITLE_FRAG_PROCESSED, {
         success: false,
         frag,
